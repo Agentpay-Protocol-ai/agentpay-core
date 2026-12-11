@@ -130,28 +130,49 @@ def pruefe_tageslimit(betrag, limit=1.0):
     gesamt_bisher = sum(eintrag["auszahlung"] + eintrag["gebuehr"] for eintrag in zahlungen_verlauf)
     return gesamt_bisher + betrag <= limit
 
+def status_bericht():
+    auszahlung = sum(eintrag["auszahlung"] for eintrag in zahlungen_verlauf)
+    gebuehr = sum(eintrag["gebuehr"] for eintrag in zahlungen_verlauf)
+    rest = 1.0 - (auszahlung + gebuehr)
+    moeglich = int(rest // 0.05)
+    print(f"--- Status: {len(zahlungen_verlauf)} Zahlungen | Rest: {rest:.4f} USDC | Noch {moeglich}x 0.05 USDC möglich ---")
+
+
 def verarbeite_agent_zahlung(empfaenger_adresse, betrag, gebuehr_prozent=1.0):
     global zahlungs_zaehler
+
     if not Web3.is_address(empfaenger_adresse):
         return "FEHLER: Ungültige Empfänger-Adresse"
+
     if betrag <= 0:
         return "FEHLER: Betrag muss größer als 0 sein"
-    if not pruefe_tageslimit(betrag):
+
+    gebuehr = round(betrag * (gebuehr_prozent / 100), 6)
+    gesamtkosten = round(betrag + gebuehr, 6)
+
+    if not pruefe_tageslimit(gesamtkosten):
         return "FEHLER: Tageslimit überschritten"
+
     zahlungs_zaehler += 1
     zahlungs_id = f"PAY-{zahlungs_zaehler:03d}"
-    ziel = Web3.to_checksum_address(empfaenger_adresse)
-    auszahlung, gebuehr = berechne_zahlung(betrag, gebuehr_prozent)
+    ziel = Web3.to_checksum_address(empfaenger_adresse.strip())
+    auszahlung = round(betrag, 6)
+
     eintrag = {
         "id": zahlungs_id,
-        "ziel": ziel,
+        "an": ziel,
         "auszahlung": auszahlung,
         "gebuehr": gebuehr,
+        "gesamtkosten": gesamtkosten,
     }
+
     zahlungen_verlauf.append(eintrag)
     with open(log_datei, "w", encoding="utf-8") as datei:
         json.dump(zahlungen_verlauf, datei, indent=2)
-    return f"[{zahlungs_id}] OK -> An {ziel}: {auszahlung:.4f} USDC (Gebühr: {gebuehr:.4f} USDC)"
+
+    meldung = f"[{zahlungs_id}] OK -> An {ziel}: {auszahlung:.4f} USDC (Gebühr: {gebuehr:.4f} USDC)"
+    status_bericht()
+    return meldung
 
 
 print("Test 1:", verarbeite_agent_zahlung(empfaenger, 0.05))
