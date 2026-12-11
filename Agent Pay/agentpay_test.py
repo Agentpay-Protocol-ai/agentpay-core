@@ -1,6 +1,7 @@
 import csv
 import json
 import os
+import shutil
 import time
 from datetime import datetime
 from web3 import Web3
@@ -43,7 +44,8 @@ print(f"Kontostand ({checksum_address}): {balance_eth} ETH")
 chain_id = w3.eth.chain_id
 print("Netzwerk Chain-ID:", chain_id)
 
-gas_gwei = w3.from_wei(w3.eth.gas_price, "gwei")
+gas_price_wei = w3.eth.gas_price
+gas_gwei = w3.from_wei(gas_price_wei, "gwei")
 print(f"Aktueller Gaspreis: {gas_gwei:.4f} Gwei")
 
 AGENTEN = {
@@ -78,6 +80,7 @@ PREISLISTE = {
 log_datei = "zahlungen_log.json"
 csv_datei = "abrechnung_export.csv"
 auftraege_datei = "auftraege_log.json"
+backup_ordner = "backups"
 
 if os.path.exists(log_datei):
     with open(log_datei, "r", encoding="utf-8") as datei:
@@ -102,6 +105,16 @@ def speichere_log():
 def speichere_auftraege():
     with open(auftraege_datei, "w", encoding="utf-8") as datei:
         json.dump(auftraege_verlauf, datei, indent=2, ensure_ascii=False)
+
+
+def log_snapshot():
+    if not os.path.exists(log_datei):
+        return None
+    os.makedirs(backup_ordner, exist_ok=True)
+    zeit_tag = datetime.now().strftime("%Y%m%d_%H%M%S")
+    ziel = os.path.join(backup_ordner, f"zahlungen_log_{zeit_tag}.json")
+    shutil.copy2(log_datei, ziel)
+    return ziel
 
 
 def exportiere_csv(ziel_datei=csv_datei):
@@ -133,13 +146,14 @@ def exportiere_csv(ziel_datei=csv_datei):
 
 def reset_log():
     global zahlungen_verlauf, zahlungs_zaehler, auftraege_verlauf
+    log_snapshot()
     zahlungen_verlauf = []
     auftraege_verlauf = []
     zahlungs_zaehler = 0
     speichere_log()
     speichere_auftraege()
     exportiere_csv()
-    print("Zahlungslog, Aufträge und CSV-Export wurden zurückgesetzt.")
+    print("Zahlungslog, Aufträge und CSV-Export wurden zurückgesetzt (Snapshot gesichert).")
 
 
 def heutiges_datum():
@@ -244,6 +258,21 @@ def status_bericht(schritt_betrag=TEST_BETRAG):
     )
 
 
+def dry_run_tx(ziel_adresse, betrag_eth=0.0):
+    sender = checksum_address
+    ziel = str(Web3.to_checksum_address(ziel_adresse))
+    geschaetzt_gas = 21000
+    geschaetzte_kosten_wei = geschaetzt_gas * w3.eth.gas_price + w3.to_wei(betrag_eth, "ether")
+    reicht_guthaben = balance_wei >= geschaetzte_kosten_wei
+    return {
+        "von": sender,
+        "an": ziel,
+        "betrag_eth": betrag_eth,
+        "geschaetzte_kosten_eth": float(w3.from_wei(geschaetzte_kosten_wei, "ether")),
+        "guthaben_ausreichend": reicht_guthaben,
+    }
+
+
 def sende_base_sepolia_tx(ziel_adresse, betrag_eth):
     if not LIVE_MODE:
         return "SIMULATION (LIVE_MODE ist deaktiviert)"
@@ -252,8 +281,15 @@ def sende_base_sepolia_tx(ziel_adresse, betrag_eth):
     if not w3.is_connected():
         raise ConnectionError("Keine Verbindung zu Base Sepolia.")
 
-    sender = str(Web3.to_checksum_address(WALLET_ADDRESS))
-    ziel = str(Web3.to_checksum_address(ziel_adresse))
+    check = dry_run_tx(ziel_adresse, betrag_eth)
+    if not check["guthaben_ausreichend"]:
+        raise ValueError(
+            f"Zu wenig ETH für Gas/Betrag ({balance_eth} ETH vorhanden, "
+            f"ca. {check['geschaetzte_kosten_eth']:.8f} ETH benötigt)."
+        )
+
+    sender = checksum_address
+    ziel = check["an"]
     nonce = w3.eth.get_transaction_count(sender)
     tx = {
         "nonce": nonce,
@@ -415,6 +451,17 @@ def auftrag_ausfuehren(aufgabe_id):
     return f"FEHLER: Aufgabe '{aufgabe_id}' nicht gefunden"
 
 
+def offene_auftraege_report():
+    offene = [a for a in auftraege_verlauf if a.get("status") != "bezahlt"]
+    print(f"\n=== Offene / Nicht bezahlte Aufträge: {len(offene)} ===")
+    for a in offene:
+        print(
+            f"  - {a.get('aufgabe_id')} | Status: {a.get('status')} | "
+            f"{a.get('von')} -> {a.get('an_agent')} | {a.get('betrag')} USDC"
+        )
+    print("=============================================\n")
+
+
 def agenten_report():
     bezahlte = bezahlte_zahlungen()
     print("\n=== Agenten-Leistungsreport ===")
@@ -453,6 +500,29 @@ def gewinn_report():
             kname = KUNDEN.get(kid, {}).get("name", "Mandant")
             print(f"  - {kid} ({kname}): {summe:.4f} USDC")
     print("======================================\n")
+
+
+def auswertungs_dashboard():
+    bezahlte = bezahlte_zahlungen()
+    abgelehnte = [e for e in zahlungen_verlauf if e.get("status") == "abgelehnt"]
+    modi = {}
+    for e in bezahlte:
+        m = e.get("modus", "SIMULATION")
+        modi[m] = modi.get(m, 0) + 1
+
+    gruende = {}
+    for e in abgelehnte:
+        g = e.get("grund") or "Unbekannt"
+        gruende[g] = gruende.get(g, 0) + 1
+
+    print("\n=== AgentPay System-Dashboard ===")
+    print(f"Einträge gesamt: {len(zahlungen_verlauf)} | Bezahlte: {len(bezahlte)} | Abgelehnte: {len(abgelehnte)}")
+    print(f"Modi (bezahlt):  {modi if modi else '{}'}")
+    if gruende:
+        print("Top Ablehnungsgründe:")
+        for grund, anzahl in sorted(gruende.items(), key=lambda x: x[1], reverse=True):
+            print(f"  - {grund}: {anzahl}x")
+    print("=================================\n")
 
 
 def umsatz_uebersicht():
@@ -506,10 +576,16 @@ def run_tests():
     print("Starte geschäftsnahen Agenten-Workflow...")
     time.sleep(0.5)
 
-    auftrag_anlegen("TASK-301", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
-    auftrag_anlegen("TASK-302", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
-    print("Pipeline 1:", auftrag_ausfuehren("TASK-301"))
-    print("Pipeline 2:", auftrag_ausfuehren("TASK-302"))
+    check = dry_run_tx(AGENTEN["Agent B"]["adresse"], 0.0)
+    print(
+        f"Dry-Run Base Sepolia: Guthaben ausreichend = {check['guthaben_ausreichend']} "
+        f"(geschätzte Kosten: {check['geschaetzte_kosten_eth']:.8f} ETH)"
+    )
+
+    auftrag_anlegen("TASK-501", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
+    auftrag_anlegen("TASK-502", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
+    print("Pipeline 1:", auftrag_ausfuehren("TASK-501"))
+    print("Pipeline 2:", auftrag_ausfuehren("TASK-502"))
     print("Doppel-Test (gleiche Aufgabe):", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse"))
     print("Regel-Test (Selbstzahlung):", beauftrage_agent("Agent A", "Agent A", TEST_BETRAG, "TASK-103", "Selbsttest"))
     print("Regel-Test (Einzel-Limit):", beauftrage_agent("Agent A", "Agent B", MAX_EINZELZAHLUNG + 1.0, "TASK-104", "Großauftrag"))
@@ -520,6 +596,8 @@ def run_tests():
     umsatz_uebersicht()
     agenten_report()
     gewinn_report()
+    offene_auftraege_report()
+    auswertungs_dashboard()
     tagesabschluss()
 
     heutige = zahlungen_heute(nur_bezahlt=True)
