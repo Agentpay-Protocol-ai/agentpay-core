@@ -1,6 +1,7 @@
 import json
 import os
 import time
+from datetime import datetime
 from web3 import Web3
 
 try:
@@ -56,6 +57,18 @@ else:
 zahlungs_zaehler = len(zahlungen_verlauf)
 
 
+def heutiges_datum():
+    return datetime.now().strftime("%Y-%m-%d")
+
+
+def zahlungen_heute():
+    heute = heutiges_datum()
+    return [
+        eintrag for eintrag in zahlungen_verlauf
+        if str(eintrag.get("zeitstempel", "")).startswith(heute)
+    ]
+
+
 def berechne_zahlung(betrag, gebuehr_prozent=GEBUEHR_PROZENT):
     gebuehr = round(betrag * (gebuehr_prozent / 100), 6)
     empfaenger_betrag = round(betrag - gebuehr, 6)
@@ -63,16 +76,18 @@ def berechne_zahlung(betrag, gebuehr_prozent=GEBUEHR_PROZENT):
 
 
 def pruefe_tageslimit(betrag, limit=TAGESLIMIT):
-    gesamt_bisher = sum(eintrag["auszahlung"] + eintrag["gebuehr"] for eintrag in zahlungen_verlauf)
-    return gesamt_bisher + betrag <= limit
+    heutige = zahlungen_heute()
+    gesamt_heute = sum(eintrag.get("gesamtkosten", eintrag["auszahlung"] + eintrag["gebuehr"]) for eintrag in heutige)
+    return round(gesamt_heute + betrag, 6) <= round(limit, 6)
 
 
 def status_bericht():
-    auszahlung = sum(eintrag["auszahlung"] for eintrag in zahlungen_verlauf)
-    gebuehr = sum(eintrag["gebuehr"] for eintrag in zahlungen_verlauf)
-    rest = TAGESLIMIT - (auszahlung + gebuehr)
+    heutige = zahlungen_heute()
+    auszahlung_heute = sum(eintrag["auszahlung"] for eintrag in heutige)
+    gebuehr_heute = sum(eintrag["gebuehr"] for eintrag in heutige)
+    rest = max(0.0, round(TAGESLIMIT - (auszahlung_heute + gebuehr_heute), 6))
     moeglich = int(rest // 0.05)
-    print(f"--- Status: {len(zahlungen_verlauf)} Zahlungen | Rest: {rest:.4f} USDC | Noch {moeglich}x 0.05 USDC möglich ---")
+    print(f"--- Status ({heutiges_datum()}): {len(heutige)} Zahlungen heute | Rest: {rest:.4f} USDC | Noch {moeglich}x 0.05 USDC möglich ---")
 
 
 def verarbeite_agent_zahlung(empfaenger_adresse, betrag, gebuehr_prozent=GEBUEHR_PROZENT):
@@ -96,6 +111,7 @@ def verarbeite_agent_zahlung(empfaenger_adresse, betrag, gebuehr_prozent=GEBUEHR
 
     eintrag = {
         "id": zahlungs_id,
+        "zeitstempel": datetime.now().isoformat(timespec="seconds"),
         "an": ziel,
         "auszahlung": auszahlung,
         "gebuehr": gebuehr,
@@ -115,14 +131,15 @@ print("Test 1:", verarbeite_agent_zahlung(empfaenger, 0.05))
 print("Test 2:", verarbeite_agent_zahlung("0x123", 0.05))
 print("Test 3:", verarbeite_agent_zahlung(empfaenger, 0))
 print("Test 4 (zu hoch):", verarbeite_agent_zahlung(empfaenger, 5.0))
-print("Gespeicherte Zahlungen:", len(zahlungen_verlauf))
+print("Gespeicherte Zahlungen gesamt:", len(zahlungen_verlauf))
 
-gesamt_auszahlung = sum(eintrag["auszahlung"] for eintrag in zahlungen_verlauf)
-gesamt_gebuehr = sum(eintrag["gebuehr"] for eintrag in zahlungen_verlauf)
-print(f"Summe Auszahlungen: {gesamt_auszahlung:.4f} USDC | Summe Gebühren: {gesamt_gebuehr:.4f} USDC")
+heutige_zahlungen = zahlungen_heute()
+gesamt_auszahlung_heute = sum(eintrag["auszahlung"] for eintrag in heutige_zahlungen)
+gesamt_gebuehr_heute = sum(eintrag["gebuehr"] for eintrag in heutige_zahlungen)
+print(f"Summe Auszahlungen heute: {gesamt_auszahlung_heute:.4f} USDC | Summe Gebühren heute: {gesamt_gebuehr_heute:.4f} USDC")
 if zahlungen_verlauf:
     print("Letzte Zahlungs-ID:", zahlungen_verlauf[-1]["id"])
-restbudget = TAGESLIMIT - (gesamt_auszahlung + gesamt_gebuehr)
+restbudget = max(0.0, round(TAGESLIMIT - (gesamt_auszahlung_heute + gesamt_gebuehr_heute), 6))
 print(f"Restbudget heute: {restbudget:.4f} USDC")
 
 if pruefe_tageslimit(0.05):
