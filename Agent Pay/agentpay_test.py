@@ -2,6 +2,7 @@ import csv
 import json
 import os
 import shutil
+import sys
 import time
 from datetime import datetime
 from web3 import Web3
@@ -21,6 +22,7 @@ MAX_EINZELZAHLUNG = float(os.getenv("MAX_EINZELZAHLUNG", "0.25"))
 GEBUEHR_PROZENT = float(os.getenv("GEBUEHR_PROZENT", "1.0"))
 TEST_BETRAG = float(os.getenv("TEST_BETRAG", "0.05"))
 LIVE_MODE = os.getenv("LIVE_MODE", "false").strip().lower() in ("1", "true", "yes", "ja")
+RUN_TESTS_DEFAULT = os.getenv("RUN_TESTS", "false").strip().lower() in ("1", "true", "yes", "ja")
 
 w3 = Web3(Web3.HTTPProvider(RPC_URL))
 print("Verbunden mit Base Sepolia:", w3.is_connected())
@@ -209,6 +211,34 @@ def zahlungen_heute(nur_bezahlt=True):
         if str(eintrag.get("zeitstempel", "")).startswith(heute)
         and (not nur_bezahlt or eintrag.get("status", "bezahlt") == "bezahlt")
     ]
+
+
+def suche_zahlungen(kunde_id=None, aufgabe_id=None, agent=None, status=None):
+    treffer = []
+    for e in zahlungen_verlauf:
+        if kunde_id and e.get("kunde_id") != kunde_id:
+            continue
+        if aufgabe_id and e.get("aufgabe_id") != aufgabe_id:
+            continue
+        if agent and e.get("von") != agent and e.get("an_agent") != agent:
+            continue
+        if status and e.get("status") != status:
+            continue
+        treffer.append(e)
+    return treffer
+
+
+def suche_auftraege(kunde_id=None, status=None, agent=None):
+    treffer = []
+    for a in auftraege_verlauf:
+        if kunde_id and a.get("kunde_id") != kunde_id:
+            continue
+        if status and a.get("status") != status:
+            continue
+        if agent and a.get("von") != agent and a.get("an_agent") != agent:
+            continue
+        treffer.append(a)
+    return treffer
 
 
 def aufgabe_bereits_bezahlt(aufgabe_id):
@@ -653,6 +683,17 @@ def tagesabschluss():
     )
 
 
+def betriebs_report():
+    umsatz_uebersicht()
+    agenten_report()
+    kunden_report()
+    gewinn_report()
+    monats_report()
+    offene_auftraege_report()
+    auswertungs_dashboard()
+    tagesabschluss()
+
+
 def run_tests():
     print("Starte geschäftsnahen Agenten-Workflow...")
     time.sleep(0.5)
@@ -663,13 +704,13 @@ def run_tests():
         f"(geschätzte Kosten: {check['geschaetzte_kosten_eth']:.8f} ETH)"
     )
 
-    auftrag_anlegen("TASK-701", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
-    auftrag_anlegen("TASK-702", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
-    auftrag_anlegen("TASK-703", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01")
-    print("Storno-Test:", auftrag_stornieren("TASK-703"))
-    print("Pipeline 1:", auftrag_ausfuehren("TASK-701"))
-    print("Pipeline 2:", auftrag_ausfuehren("TASK-702"))
-    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-703"))
+    auftrag_anlegen("TASK-801", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
+    auftrag_anlegen("TASK-802", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
+    auftrag_anlegen("TASK-803", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01")
+    print("Storno-Test:", auftrag_stornieren("TASK-803"))
+    print("Pipeline 1:", auftrag_ausfuehren("TASK-801"))
+    print("Pipeline 2:", auftrag_ausfuehren("TASK-802"))
+    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-803"))
     print("Doppel-Test (gleiche Aufgabe):", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse"))
     print("Regel-Test (Selbstzahlung):", beauftrage_agent("Agent A", "Agent A", TEST_BETRAG, "TASK-103", "Selbsttest"))
     print("Regel-Test (Einzel-Limit):", beauftrage_agent("Agent A", "Agent B", MAX_EINZELZAHLUNG + 1.0, "TASK-104", "Großauftrag"))
@@ -677,14 +718,7 @@ def run_tests():
     print("Fehler-Test (Betrag 0):", verarbeite_agent_zahlung(AGENTEN["Agent B"]["adresse"], 0))
     print("Fehler-Test (zu hoch):", verarbeite_agent_zahlung(AGENTEN["Agent B"]["adresse"], 5.0))
 
-    umsatz_uebersicht()
-    agenten_report()
-    kunden_report()
-    gewinn_report()
-    monats_report()
-    offene_auftraege_report()
-    auswertungs_dashboard()
-    tagesabschluss()
+    betriebs_report()
 
     heutige = zahlungen_heute(nur_bezahlt=True)
     gesamt_auszahlung_heute = sum(float(eintrag["auszahlung"]) for eintrag in heutige)
@@ -702,4 +736,7 @@ def run_tests():
 
 
 if __name__ == "__main__":
-    run_tests()
+    if "--test" in sys.argv or RUN_TESTS_DEFAULT:
+        run_tests()
+    else:
+        betriebs_report()
