@@ -64,6 +64,11 @@ AGENTEN = {
     },
 }
 
+KUNDEN = {
+    "KUNDE-01": {"name": "Standard-Mandant", "tarif_faktor": 1.0},
+    "KUNDE-02": {"name": "Partner-Projekt", "tarif_faktor": 1.0},
+}
+
 PREISLISTE = {
     "MARKTDATEN_ANALYSE": {"titel": "Marktdaten-Analyse", "preis": TEST_BETRAG, "standard_agent": "Agent B"},
     "QUALITAETS_CHECK": {"titel": "Qualitätscheck & Report", "preis": TEST_BETRAG, "standard_agent": "Agent C"},
@@ -102,7 +107,9 @@ def speichere_auftraege():
 def exportiere_csv(ziel_datei=csv_datei):
     spalten = [
         "id",
+        "beleg_id",
         "zeitstempel",
+        "kunde_id",
         "aufgabe_id",
         "leistung",
         "status",
@@ -198,13 +205,15 @@ def pruefe_freigabe(betrag, von_agent, an_agent, aufgabe_id):
     return True, "OK"
 
 
-def logge_abgelehnte_zahlung(empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung, grund):
+def logge_abgelehnte_zahlung(empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung, grund, kunde_id="KUNDE-01"):
     global zahlungs_zaehler
     zahlungs_zaehler += 1
     zahlungs_id = f"PAY-{zahlungs_zaehler:03d}"
     eintrag = {
         "id": zahlungs_id,
+        "beleg_id": "",
         "zeitstempel": datetime.now().isoformat(timespec="seconds"),
+        "kunde_id": kunde_id,
         "aufgabe_id": aufgabe_id,
         "leistung": leistung,
         "status": "abgelehnt",
@@ -267,6 +276,7 @@ def verarbeite_agent_zahlung(
     an_agent="Agent B",
     aufgabe_id="TASK-001",
     leistung="Datenanalyse",
+    kunde_id="KUNDE-01",
     live_tx=False,
 ):
     global zahlungs_zaehler
@@ -274,19 +284,20 @@ def verarbeite_agent_zahlung(
     if not Web3.is_address(empfaenger_adresse):
         return logge_abgelehnte_zahlung(
             empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung,
-            "FEHLER: Ungültige Empfänger-Adresse"
+            "FEHLER: Ungültige Empfänger-Adresse", kunde_id=kunde_id
         )
 
     if betrag <= 0:
         return logge_abgelehnte_zahlung(
             empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung,
-            "FEHLER: Betrag muss größer als 0 sein"
+            "FEHLER: Betrag muss größer als 0 sein", kunde_id=kunde_id
         )
 
     freigegeben, grund = pruefe_freigabe(betrag, von_agent, an_agent, aufgabe_id)
     if not freigegeben:
         return logge_abgelehnte_zahlung(
-            empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung, grund
+            empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung, grund,
+            kunde_id=kunde_id
         )
 
     auszahlung, gebuehr = berechne_zahlung(betrag, gebuehr_prozent)
@@ -298,11 +309,12 @@ def verarbeite_agent_zahlung(
     ):
         return logge_abgelehnte_zahlung(
             empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung,
-            "FEHLER: Tageslimit überschritten"
+            "FEHLER: Tageslimit überschritten", kunde_id=kunde_id
         )
 
     zahlungs_zaehler += 1
     zahlungs_id = f"PAY-{zahlungs_zaehler:03d}"
+    beleg_id = f"BLG-{datetime.now().strftime('%Y%m%d')}-{zahlungs_zaehler:03d}"
     ziel = str(Web3.to_checksum_address(empfaenger_adresse.strip()))
 
     tx_status = "SIMULATION"
@@ -311,7 +323,9 @@ def verarbeite_agent_zahlung(
 
     eintrag = {
         "id": zahlungs_id,
+        "beleg_id": beleg_id,
         "zeitstempel": datetime.now().isoformat(timespec="seconds"),
+        "kunde_id": kunde_id,
         "aufgabe_id": aufgabe_id,
         "leistung": leistung,
         "status": "bezahlt",
@@ -330,18 +344,18 @@ def verarbeite_agent_zahlung(
     speichere_log()
 
     meldung = (
-        f"[{zahlungs_id} | {aufgabe_id}] {von_agent} -> {an_agent} ({leistung}): "
+        f"[{zahlungs_id} | {beleg_id} | {kunde_id}] {von_agent} -> {an_agent} ({leistung}): "
         f"{auszahlung:.4f} USDC netto (Gebühr: {gebuehr:.4f} USDC) [{tx_status}]"
     )
     status_bericht()
     return meldung
 
 
-def beauftrage_agent(von_agent, an_agent, betrag, aufgabe_id, leistung):
+def beauftrage_agent(von_agent, an_agent, betrag, aufgabe_id, leistung, kunde_id="KUNDE-01"):
     if an_agent not in AGENTEN:
         return logge_abgelehnte_zahlung(
             "", betrag, von_agent, an_agent, aufgabe_id, leistung,
-            f"FEHLER: Unbekannter Agent '{an_agent}'"
+            f"FEHLER: Unbekannter Agent '{an_agent}'", kunde_id=kunde_id
         )
     ziel_adresse = AGENTEN[an_agent]["adresse"]
     return verarbeite_agent_zahlung(
@@ -352,20 +366,24 @@ def beauftrage_agent(von_agent, an_agent, betrag, aufgabe_id, leistung):
         an_agent=an_agent,
         aufgabe_id=aufgabe_id,
         leistung=leistung,
+        kunde_id=kunde_id,
     )
 
 
-def auftrag_anlegen(aufgabe_id, leistungs_code, von_agent="Agent A", an_agent=None):
+def auftrag_anlegen(aufgabe_id, leistungs_code, von_agent="Agent A", an_agent=None, kunde_id="KUNDE-01"):
     if leistungs_code not in PREISLISTE:
         return f"FEHLER: Unbekannter Leistungscode '{leistungs_code}'"
     paket = PREISLISTE[leistungs_code]
+    kunde = KUNDEN.get(kunde_id, {"tarif_faktor": 1.0})
     ziel_agent = an_agent or paket["standard_agent"]
+    betrag = round(float(paket["preis"]) * float(kunde.get("tarif_faktor", 1.0)), 6)
     auftrag = {
         "aufgabe_id": aufgabe_id,
+        "kunde_id": kunde_id,
         "erstellt_am": datetime.now().isoformat(timespec="seconds"),
         "leistungs_code": leistungs_code,
         "leistung": paket["titel"],
-        "betrag": float(paket["preis"]),
+        "betrag": betrag,
         "von": von_agent,
         "an_agent": ziel_agent,
         "status": "offen",
@@ -386,6 +404,7 @@ def auftrag_ausfuehren(aufgabe_id):
                 betrag=float(auftrag["betrag"]),
                 aufgabe_id=auftrag["aufgabe_id"],
                 leistung=auftrag["leistung"],
+                kunde_id=auftrag.get("kunde_id", "KUNDE-01"),
             )
             if str(ergebnis).startswith("FEHLER"):
                 auftrag["status"] = "fehlgeschlagen"
@@ -411,6 +430,29 @@ def agenten_report():
             f"Einnahmen: {einnahmen:.4f} USDC | Ausgaben: {ausgaben:.4f} USDC"
         )
     print("===============================\n")
+
+
+def gewinn_report():
+    bezahlte = bezahlte_zahlungen()
+    brutto = sum(float(e.get("gesamtkosten", float(e["auszahlung"]) + float(e["gebuehr"]))) for e in bezahlte)
+    netto_ausgezahlt = sum(float(e["auszahlung"]) for e in bezahlte)
+    gebuehren = sum(float(e["gebuehr"]) for e in bezahlte)
+
+    pro_kunde = {}
+    for e in bezahlte:
+        kid = e.get("kunde_id", "KUNDE-01")
+        pro_kunde[kid] = round(pro_kunde.get(kid, 0.0) + float(e.get("gesamtkosten", float(e["auszahlung"]) + float(e["gebuehr"]))), 6)
+
+    print("\n=== AgentPay Gewinn- & Kundenreport ===")
+    print(f"Brutto-Umsatz gesamt:     {brutto:.4f} USDC")
+    print(f"Ausgezahlt an Agenten:    {netto_ausgezahlt:.4f} USDC")
+    print(f"Gebühren-Marge (Plattform): {gebuehren:.4f} USDC")
+    if pro_kunde:
+        print("Brutto-Volumen je Kunde:")
+        for kid, summe in pro_kunde.items():
+            kname = KUNDEN.get(kid, {}).get("name", "Mandant")
+            print(f"  - {kid} ({kname}): {summe:.4f} USDC")
+    print("======================================\n")
 
 
 def umsatz_uebersicht():
@@ -464,10 +506,10 @@ def run_tests():
     print("Starte geschäftsnahen Agenten-Workflow...")
     time.sleep(0.5)
 
-    auftrag_anlegen("TASK-201", "MARKTDATEN_ANALYSE", von_agent="Agent A")
-    auftrag_anlegen("TASK-202", "QUALITAETS_CHECK", von_agent="Agent B")
-    print("Pipeline 1:", auftrag_ausfuehren("TASK-201"))
-    print("Pipeline 2:", auftrag_ausfuehren("TASK-202"))
+    auftrag_anlegen("TASK-301", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
+    auftrag_anlegen("TASK-302", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
+    print("Pipeline 1:", auftrag_ausfuehren("TASK-301"))
+    print("Pipeline 2:", auftrag_ausfuehren("TASK-302"))
     print("Doppel-Test (gleiche Aufgabe):", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse"))
     print("Regel-Test (Selbstzahlung):", beauftrage_agent("Agent A", "Agent A", TEST_BETRAG, "TASK-103", "Selbsttest"))
     print("Regel-Test (Einzel-Limit):", beauftrage_agent("Agent A", "Agent B", MAX_EINZELZAHLUNG + 1.0, "TASK-104", "Großauftrag"))
@@ -477,6 +519,7 @@ def run_tests():
 
     umsatz_uebersicht()
     agenten_report()
+    gewinn_report()
     tagesabschluss()
 
     heutige = zahlungen_heute(nur_bezahlt=True)
