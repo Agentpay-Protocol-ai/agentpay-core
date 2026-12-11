@@ -1,6 +1,8 @@
+import argparse
 import csv
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -84,6 +86,7 @@ csv_datei = "abrechnung_export.csv"
 auftraege_datei = "auftraege_log.json"
 auftraege_csv_datei = "auftraege_export.csv"
 backup_ordner = "backups"
+belege_ordner = "belege"
 
 if os.path.exists(log_datei):
     with open(log_datei, "r", encoding="utf-8") as datei:
@@ -98,6 +101,25 @@ else:
     auftraege_verlauf = []
 
 zahlungs_zaehler = len(zahlungen_verlauf)
+
+ZAHLUNG_SPALTEN = [
+    "id",
+    "beleg_id",
+    "zeitstempel",
+    "kunde_id",
+    "aufgabe_id",
+    "leistung",
+    "status",
+    "grund",
+    "von",
+    "an_agent",
+    "an",
+    "gebuehr_an",
+    "auszahlung",
+    "gebuehr",
+    "gesamtkosten",
+    "modus",
+]
 
 
 def speichere_log():
@@ -120,31 +142,25 @@ def log_snapshot():
     return ziel
 
 
-def exportiere_csv(ziel_datei=csv_datei):
-    spalten = [
-        "id",
-        "beleg_id",
-        "zeitstempel",
-        "kunde_id",
-        "aufgabe_id",
-        "leistung",
-        "status",
-        "grund",
-        "von",
-        "an_agent",
-        "an",
-        "gebuehr_an",
-        "auszahlung",
-        "gebuehr",
-        "gesamtkosten",
-        "modus",
-    ]
+def schreibe_zahlungen_csv(eintraege, ziel_datei):
     with open(ziel_datei, "w", newline="", encoding="utf-8") as datei:
-        writer = csv.DictWriter(datei, fieldnames=spalten, extrasaction="ignore")
+        writer = csv.DictWriter(datei, fieldnames=ZAHLUNG_SPALTEN, extrasaction="ignore")
         writer.writeheader()
-        for eintrag in zahlungen_verlauf:
+        for eintrag in eintraege:
             writer.writerow(eintrag)
     return ziel_datei
+
+
+def exportiere_csv(ziel_datei=csv_datei):
+    return schreibe_zahlungen_csv(zahlungen_verlauf, ziel_datei)
+
+
+def exportiere_kunden_belege(kunde_id):
+    sicherer_id = re.sub(r"[^A-Za-z0-9_-]", "_", str(kunde_id))
+    os.makedirs(belege_ordner, exist_ok=True)
+    belege = suche_zahlungen(kunde_id=kunde_id, status="bezahlt")
+    ziel = os.path.join(belege_ordner, f"beleg_{sicherer_id}_{datetime.now().strftime('%Y%m%d')}.csv")
+    return schreibe_zahlungen_csv(belege, ziel)
 
 
 def exportiere_auftraege_csv(ziel_datei=auftraege_csv_datei):
@@ -251,6 +267,27 @@ def log_integritaet_check():
             abweichungen += 1
     print(f"Integritäts-Check ({len(bezahlte_zahlungen())} bezahlt): {abweichungen} Abweichung(en)")
     return abweichungen == 0
+
+
+def live_bereitschaft_check():
+    hat_key = bool(PRIVATE_KEY.strip())
+    verbunden = bool(w3.is_connected())
+    gas_ok = balance_wei > 0
+    bereit = LIVE_MODE and hat_key and verbunden and gas_ok
+    print(
+        f"Live-Bereitschaft: LIVE_MODE={LIVE_MODE} | Key={hat_key} | "
+        f"RPC={verbunden} | Gas-ETH={gas_ok} -> Bereit für Live-TX: {bereit}"
+    )
+    return bereit
+
+
+def system_status():
+    snapshots = len(os.listdir(backup_ordner)) if os.path.isdir(backup_ordner) else 0
+    belege = len(os.listdir(belege_ordner)) if os.path.isdir(belege_ordner) else 0
+    print(
+        f"System-Status: {len(auftraege_verlauf)} Aufträge | {len(zahlungen_verlauf)} Log-Einträge | "
+        f"{snapshots} Snapshot(s) | {belege} Beleg-Datei(en)"
+    )
 
 
 def aufgabe_bereits_bezahlt(aufgabe_id):
@@ -699,16 +736,19 @@ def tagesabschluss():
     restbudget = max(0.0, round(TAGESLIMIT - brutto_heute, 6))
     export_pfad = exportiere_csv()
     auftraege_pfad = exportiere_auftraege_csv()
+    beleg_pfade = [exportiere_kunden_belege(kid) for kid in KUNDEN]
     print(
         f"Tagesabschluss ({heutiges_datum()}): {len(heutige_bezahlt)} bezahlt, "
         f"{len(nur_abgelehnt)} abgelehnt | Brutto heute: {brutto_heute:.4f} USDC | "
         f"Gebühren heute: {gebuehr_heute:.4f} USDC | Restbudget: {restbudget:.4f} USDC | "
-        f"CSV: {export_pfad}, {auftraege_pfad}"
+        f"CSV: {export_pfad}, {auftraege_pfad} | Belege: {len(beleg_pfade)}"
     )
 
 
 def betriebs_report():
+    system_status()
     log_integritaet_check()
+    live_bereitschaft_check()
     umsatz_uebersicht()
     agenten_report()
     kunden_report()
@@ -731,13 +771,13 @@ def run_tests():
         f"(geschätzte Kosten: {check['geschaetzte_kosten_eth']:.8f} ETH)"
     )
 
-    auftrag_anlegen("TASK-901", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
-    auftrag_anlegen("TASK-902", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
-    auftrag_anlegen("TASK-903", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01")
-    print("Storno-Test:", auftrag_stornieren("TASK-903"))
-    print("Pipeline 1:", auftrag_ausfuehren("TASK-901"))
-    print("Pipeline 2:", auftrag_ausfuehren("TASK-902"))
-    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-903"))
+    auftrag_anlegen("TASK-1101", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
+    auftrag_anlegen("TASK-1102", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
+    auftrag_anlegen("TASK-1103", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01")
+    print("Storno-Test:", auftrag_stornieren("TASK-1103"))
+    print("Pipeline 1:", auftrag_ausfuehren("TASK-1101"))
+    print("Pipeline 2:", auftrag_ausfuehren("TASK-1102"))
+    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-1103"))
     print("Doppel-Test (gleiche Aufgabe):", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse"))
     print("Regel-Test (Selbstzahlung):", beauftrage_agent("Agent A", "Agent A", TEST_BETRAG, "TASK-103", "Selbsttest"))
     print("Regel-Test (Einzel-Limit):", beauftrage_agent("Agent A", "Agent B", MAX_EINZELZAHLUNG + 1.0, "TASK-104", "Großauftrag"))
@@ -762,8 +802,32 @@ def run_tests():
     print(f"Noch mögliche {TEST_BETRAG}-USDC-Zahlungen heute: {moegliche_zahlungen}")
 
 
+def parse_cli_args(argv):
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--test", action="store_true")
+    parser.add_argument("--auftrag", nargs=2, metavar=("AUFGABE_ID", "LEISTUNGS_CODE"))
+    parser.add_argument("--kunde", default="KUNDE-01")
+    parser.add_argument("--von", default="Agent A")
+    parser.add_argument("--an", default=None)
+    parser.add_argument("--ausfuehren", metavar="AUFGABE_ID")
+    parser.add_argument("--storno", metavar="AUFGABE_ID")
+    parser.add_argument("--beleg", metavar="KUNDE_ID")
+    args, _ = parser.parse_known_args(argv)
+    return args
+
+
 if __name__ == "__main__":
-    if "--test" in sys.argv or RUN_TESTS_DEFAULT:
+    cli_args = parse_cli_args(sys.argv[1:])
+    if cli_args.auftrag:
+        print(auftrag_anlegen(cli_args.auftrag[0], cli_args.auftrag[1], von_agent=cli_args.von, an_agent=cli_args.an, kunde_id=cli_args.kunde))
+    if cli_args.storno:
+        print(auftrag_stornieren(cli_args.storno))
+    if cli_args.ausfuehren:
+        print(auftrag_ausfuehren(cli_args.ausfuehren))
+    if cli_args.beleg:
+        print("Beleg exportiert:", exportiere_kunden_belege(cli_args.beleg))
+
+    if cli_args.test or RUN_TESTS_DEFAULT:
         run_tests()
-    else:
+    elif not any([cli_args.auftrag, cli_args.ausfuehren, cli_args.storno, cli_args.beleg]):
         betriebs_report()
