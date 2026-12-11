@@ -35,3 +35,6 @@ TASK-1103,KUNDE-01,2026-12-11T23:34:31,SONDER_AUSWERTUNG,Sonder-Auswertung,0.15,
 TASK-1201,KUNDE-01,2026-12-11T23:40:14,MARKTDATEN_ANALYSE,Marktdaten-Analyse,0.05,Agent A,Agent B,fehlgeschlagen
 TASK-1202,KUNDE-02,2026-12-11T23:40:14,QUALITAETS_CHECK,Qualitätscheck & Report,0.05,Agent B,Agent C,fehlgeschlagen
 TASK-1203,KUNDE-01,2026-12-11T23:40:14,SONDER_AUSWERTUNG,Sonder-Auswertung,0.15,Agent A,Agent B,storniert
+TASK-1401,KUNDE-01,2026-12-11T23:45:20,MARKTDATEN_ANALYSE,Marktdaten-Analyse,0.05,Agent A,Agent B,fehlgeschlagen
+TASK-1402,KUNDE-02,2026-12-11T23:45:20,QUALITAETS_CHECK,Qualitätscheck & Report,0.05,Agent B,Agent C,fehlgeschlagen
+TASK-1403,KUNDE-01,2026-12-11T23:45:20,SONDER_AUSWERTUNG,Sonder-Auswertung,0.15,Agent A,Agent B,storniert

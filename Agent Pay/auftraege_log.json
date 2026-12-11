@@ -392,5 +392,38 @@
     "von": "Agent A",
     "an_agent": "Agent B",
     "status": "storniert"
+  },
+  {
+    "aufgabe_id": "TASK-1401",
+    "kunde_id": "KUNDE-01",
+    "erstellt_am": "2026-12-11T23:45:20",
+    "leistungs_code": "MARKTDATEN_ANALYSE",
+    "leistung": "Marktdaten-Analyse",
+    "betrag": 0.05,
+    "von": "Agent A",
+    "an_agent": "Agent B",
+    "status": "fehlgeschlagen"
+  },
+  {
+    "aufgabe_id": "TASK-1402",
+    "kunde_id": "KUNDE-02",
+    "erstellt_am": "2026-12-11T23:45:20",
+    "leistungs_code": "QUALITAETS_CHECK",
+    "leistung": "Qualitätscheck & Report",
+    "betrag": 0.05,
+    "von": "Agent B",
+    "an_agent": "Agent C",
+    "status": "fehlgeschlagen"
+  },
+  {
+    "aufgabe_id": "TASK-1403",
+    "kunde_id": "KUNDE-01",
+    "erstellt_am": "2026-12-11T23:45:20",
+    "leistungs_code": "SONDER_AUSWERTUNG",
+    "leistung": "Sonder-Auswertung",
+    "betrag": 0.15,
+    "von": "Agent A",
+    "an_agent": "Agent B",
+    "status": "storniert"
   }
 ]
