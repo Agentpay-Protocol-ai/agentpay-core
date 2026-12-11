@@ -1,0 +1,12 @@
+{
+  "erstellt_am": "2026-12-12T00:09:03",
+  "netzwerk": "base-sepolia",
+  "chain_id": 84532,
+  "modus": "SIMULATION",
+  "auftraege_gesamt": 45,
+  "zahlungen_gesamt": 155,
+  "bezahlte_zahlungen": 22,
+  "brutto_volumen": 1.1,
+  "netto_auszahlung": 1.089,
+  "gebuehren_summe": 0.011
+}

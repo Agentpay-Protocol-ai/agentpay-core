@@ -72,8 +72,8 @@ AGENTEN = {
 }
 
 KUNDEN = {
-    "KUNDE-01": {"name": "Standard-Mandant", "tarif_faktor": 1.0},
-    "KUNDE-02": {"name": "Partner-Projekt", "tarif_faktor": 1.0},
+    "KUNDE-01": {"name": "Standard-Mandant", "tarif_faktor": 1.0, "tageslimit": TAGESLIMIT},
+    "KUNDE-02": {"name": "Partner-Projekt", "tarif_faktor": 1.0, "tageslimit": TAGESLIMIT},
 }
 
 PREISLISTE = {
@@ -112,6 +112,7 @@ ZAHLUNG_SPALTEN = [
     "aufgabe_id",
     "leistung",
     "status",
+    "ist_testlauf",
     "grund",
     "von",
     "an_agent",
@@ -177,6 +178,7 @@ def exportiere_auftraege_csv(ziel_datei=auftraege_csv_datei):
         "von",
         "an_agent",
         "status",
+        "ist_testlauf",
     ]
     with open(ziel_datei, "w", newline="", encoding="utf-8") as datei:
         writer = csv.DictWriter(datei, fieldnames=spalten, extrasaction="ignore")
@@ -255,44 +257,50 @@ def aktueller_monat():
     return datetime.now().strftime("%Y-%m")
 
 
-def bezahlte_zahlungen():
+def bezahlte_zahlungen(nur_echtlauf=False):
     return [
         eintrag for eintrag in zahlungen_verlauf
         if eintrag.get("status", "bezahlt") == "bezahlt"
+        and (not nur_echtlauf or not eintrag.get("ist_testlauf", False))
     ]
 
 
-def zahlungen_zeitraum(von_datum, bis_datum, nur_bezahlt=True):
+def zahlungen_zeitraum(von_datum, bis_datum, nur_bezahlt=True, nur_echtlauf=False):
     ergebnis = []
     for eintrag in zahlungen_verlauf:
         tag = str(eintrag.get("zeitstempel", ""))[:10]
         if von_datum <= tag <= bis_datum:
-            if not nur_bezahlt or eintrag.get("status", "bezahlt") == "bezahlt":
-                ergebnis.append(eintrag)
+            if nur_bezahlt and eintrag.get("status", "bezahlt") != "bezahlt":
+                continue
+            if nur_echtlauf and eintrag.get("ist_testlauf", False):
+                continue
+            ergebnis.append(eintrag)
     return ergebnis
 
 
-def zahlungen_im_monat(monat=None, nur_bezahlt=True):
+def zahlungen_im_monat(monat=None, nur_bezahlt=True, nur_echtlauf=False):
     ziel_monat = monat or aktueller_monat()
     return [
         eintrag for eintrag in zahlungen_verlauf
         if str(eintrag.get("zeitstempel", "")).startswith(ziel_monat)
         and (not nur_bezahlt or eintrag.get("status", "bezahlt") == "bezahlt")
+        and (not nur_echtlauf or not eintrag.get("ist_testlauf", False))
     ]
 
 
-def zahlungen_heute(nur_bezahlt=True):
+def zahlungen_heute(nur_bezahlt=True, nur_echtlauf=False):
     heute = heutiges_datum()
     return [
         eintrag for eintrag in zahlungen_verlauf
         if str(eintrag.get("zeitstempel", "")).startswith(heute)
         and (not nur_bezahlt or eintrag.get("status", "bezahlt") == "bezahlt")
+        and (not nur_echtlauf or not eintrag.get("ist_testlauf", False))
     ]
 
 
-def zahlungen_letzte_tage(tage=7, nur_bezahlt=True):
+def zahlungen_letzte_tage(tage=7, nur_bezahlt=True, nur_echtlauf=False):
     start = (datetime.now() - timedelta(days=max(0, int(tage) - 1))).strftime("%Y-%m-%d")
-    return zahlungen_zeitraum(start, heutiges_datum(), nur_bezahlt=nur_bezahlt)
+    return zahlungen_zeitraum(start, heutiges_datum(), nur_bezahlt=nur_bezahlt, nur_echtlauf=nur_echtlauf)
 
 
 def suche_zahlungen(kunde_id=None, aufgabe_id=None, agent=None, status=None, beleg_id=None, zahlungs_id=None):
@@ -346,8 +354,8 @@ def beleg_details(suchbegriff):
     print("\n=== Beleg-Details ===")
     for schluessel in [
         "id", "beleg_id", "zeitstempel", "kunde_id", "aufgabe_id", "leistung",
-        "status", "grund", "von", "an_agent", "an", "auszahlung", "gebuehr",
-        "gesamtkosten", "modus", "tx_hash",
+        "status", "ist_testlauf", "grund", "von", "an_agent", "an", "auszahlung",
+        "gebuehr", "gesamtkosten", "modus", "tx_hash",
     ]:
         print(f"  {schluessel}: {e.get(schluessel, '')}")
     print("=====================\n")
@@ -394,9 +402,13 @@ def letzte_auftraege_report(anzahl=5):
     print("===============================\n")
 
 
-def kunde_anlegen(kunde_id, name, tarif_faktor=1.0):
-    KUNDEN[kunde_id] = {"name": name, "tarif_faktor": float(tarif_faktor)}
-    return f"Kunde '{kunde_id}' ({name}, Faktor {float(tarif_faktor):.2f}) gespeichert."
+def kunde_anlegen(kunde_id, name, tarif_faktor=1.0, tageslimit=TAGESLIMIT):
+    KUNDEN[kunde_id] = {
+        "name": name,
+        "tarif_faktor": float(tarif_faktor),
+        "tageslimit": float(tageslimit),
+    }
+    return f"Kunde '{kunde_id}' ({name}, Faktor {float(tarif_faktor):.2f}, Limit {float(tageslimit):.4f}) gespeichert."
 
 
 def kunde_tarif_setzen(kunde_id, tarif_faktor):
@@ -404,6 +416,12 @@ def kunde_tarif_setzen(kunde_id, tarif_faktor):
         return f"FEHLER: Kunde '{kunde_id}' nicht gefunden"
     KUNDEN[kunde_id]["tarif_faktor"] = float(tarif_faktor)
     return f"Tarif-Faktor für '{kunde_id}' auf {float(tarif_faktor):.2f} gesetzt."
+
+
+def kunden_tageslimit(kunde_id):
+    if kunde_id in KUNDEN and "tageslimit" in KUNDEN[kunde_id]:
+        return float(KUNDEN[kunde_id]["tageslimit"])
+    return TAGESLIMIT
 
 
 def leistung_anlegen(code, titel, preis, standard_agent="Agent B"):
@@ -491,10 +509,12 @@ def agent_tageslimit(agent_name):
     return TAGESLIMIT
 
 
-def pruefe_tageslimit(betrag, limit=TAGESLIMIT, agent_name=None):
+def pruefe_tageslimit(betrag, limit=TAGESLIMIT, agent_name=None, kunde_id=None):
     heutige = zahlungen_heute(nur_bezahlt=True)
     if agent_name:
         heutige = [e for e in heutige if e.get("von") == agent_name]
+    if kunde_id:
+        heutige = [e for e in heutige if e.get("kunde_id") == kunde_id]
     gesamt_heute = sum(
         float(eintrag.get("gesamtkosten", float(eintrag["auszahlung"]) + float(eintrag["gebuehr"])))
         for eintrag in heutige
@@ -512,7 +532,7 @@ def pruefe_freigabe(betrag, von_agent, an_agent, aufgabe_id):
     return True, "OK"
 
 
-def logge_abgelehnte_zahlung(empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung, grund, kunde_id="KUNDE-01"):
+def logge_abgelehnte_zahlung(empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung, grund, kunde_id="KUNDE-01", ist_testlauf=False):
     global zahlungs_zaehler
     zahlungs_zaehler += 1
     zahlungs_id = f"PAY-{zahlungs_zaehler:03d}"
@@ -525,6 +545,7 @@ def logge_abgelehnte_zahlung(empfaenger_adresse, betrag, von_agent, an_agent, au
         "aufgabe_id": aufgabe_id,
         "leistung": leistung,
         "status": "abgelehnt",
+        "ist_testlauf": bool(ist_testlauf),
         "grund": grund,
         "von": von_agent,
         "an_agent": an_agent,
@@ -573,10 +594,12 @@ def status_bericht(schritt_betrag=TEST_BETRAG):
 
 def kurz_status():
     bezahlte = bezahlte_zahlungen()
+    echte = bezahlte_zahlungen(nur_echtlauf=True)
     brutto = sum(float(e.get("gesamtkosten", 0.0)) for e in bezahlte)
+    brutto_echt = sum(float(e.get("gesamtkosten", 0.0)) for e in echte)
     print(
-        f"Kurz-Status: {len(auftraege_verlauf)} Aufträge | {len(bezahlte)} bezahlt | "
-        f"Brutto gesamt: {brutto:.4f} USDC | Modus: {'LIVE' if LIVE_MODE else 'SIM'}"
+        f"Kurz-Status: {len(auftraege_verlauf)} Aufträge | {len(bezahlte)} bezahlt ({len(echte)} echt) | "
+        f"Brutto: {brutto:.4f} USDC (Echt: {brutto_echt:.4f}) | Modus: {'LIVE' if LIVE_MODE else 'SIM'}"
     )
 
 
@@ -644,38 +667,42 @@ def verarbeite_agent_zahlung(
     kunde_id="KUNDE-01",
     live_tx=False,
     betrag_eth_live=0.0,
+    ist_testlauf=False,
 ):
     global zahlungs_zaehler
 
     if not Web3.is_address(empfaenger_adresse):
         return logge_abgelehnte_zahlung(
             empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung,
-            "FEHLER: Ungültige Empfänger-Adresse", kunde_id=kunde_id
+            "FEHLER: Ungültige Empfänger-Adresse", kunde_id=kunde_id, ist_testlauf=ist_testlauf
         )
 
     if betrag <= 0:
         return logge_abgelehnte_zahlung(
             empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung,
-            "FEHLER: Betrag muss größer als 0 sein", kunde_id=kunde_id
+            "FEHLER: Betrag muss größer als 0 sein", kunde_id=kunde_id, ist_testlauf=ist_testlauf
         )
 
     freigegeben, grund = pruefe_freigabe(betrag, von_agent, an_agent, aufgabe_id)
     if not freigegeben:
         return logge_abgelehnte_zahlung(
             empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung, grund,
-            kunde_id=kunde_id
+            kunde_id=kunde_id, ist_testlauf=ist_testlauf
         )
 
     auszahlung, gebuehr = berechne_zahlung(betrag, gebuehr_prozent)
     gesamtkosten = round(auszahlung + gebuehr, 6)
 
     limit_fuer_agent = agent_tageslimit(von_agent)
-    if not pruefe_tageslimit(gesamtkosten, limit=TAGESLIMIT) or not pruefe_tageslimit(
-        gesamtkosten, limit=limit_fuer_agent, agent_name=von_agent
+    limit_fuer_kunde = kunden_tageslimit(kunde_id)
+    if (
+        not pruefe_tageslimit(gesamtkosten, limit=TAGESLIMIT)
+        or not pruefe_tageslimit(gesamtkosten, limit=limit_fuer_agent, agent_name=von_agent)
+        or not pruefe_tageslimit(gesamtkosten, limit=limit_fuer_kunde, kunde_id=kunde_id)
     ):
         return logge_abgelehnte_zahlung(
             empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung,
-            "FEHLER: Tageslimit überschritten", kunde_id=kunde_id
+            "FEHLER: Tageslimit überschritten", kunde_id=kunde_id, ist_testlauf=ist_testlauf
         )
 
     zahlungs_zaehler += 1
@@ -692,7 +719,7 @@ def verarbeite_agent_zahlung(
             zahlungs_zaehler -= 1
             return logge_abgelehnte_zahlung(
                 ziel, betrag, von_agent, an_agent, aufgabe_id, leistung,
-                f"FEHLER: Live-TX fehlgeschlagen ({exc})", kunde_id=kunde_id
+                f"FEHLER: Live-TX fehlgeschlagen ({exc})", kunde_id=kunde_id, ist_testlauf=ist_testlauf
             )
 
     eintrag = {
@@ -704,6 +731,7 @@ def verarbeite_agent_zahlung(
         "aufgabe_id": aufgabe_id,
         "leistung": leistung,
         "status": "bezahlt",
+        "ist_testlauf": bool(ist_testlauf),
         "grund": "",
         "von": von_agent,
         "an_agent": an_agent,
@@ -727,11 +755,11 @@ def verarbeite_agent_zahlung(
     return meldung
 
 
-def beauftrage_agent(von_agent, an_agent, betrag, aufgabe_id, leistung, kunde_id="KUNDE-01", live_tx=False, betrag_eth_live=0.0):
+def beauftrage_agent(von_agent, an_agent, betrag, aufgabe_id, leistung, kunde_id="KUNDE-01", live_tx=False, betrag_eth_live=0.0, ist_testlauf=False):
     if an_agent not in AGENTEN:
         return logge_abgelehnte_zahlung(
             "", betrag, von_agent, an_agent, aufgabe_id, leistung,
-            f"FEHLER: Unbekannter Agent '{an_agent}'", kunde_id=kunde_id
+            f"FEHLER: Unbekannter Agent '{an_agent}'", kunde_id=kunde_id, ist_testlauf=ist_testlauf
         )
     ziel_adresse = AGENTEN[an_agent]["adresse"]
     return verarbeite_agent_zahlung(
@@ -745,10 +773,11 @@ def beauftrage_agent(von_agent, an_agent, betrag, aufgabe_id, leistung, kunde_id
         kunde_id=kunde_id,
         live_tx=live_tx,
         betrag_eth_live=betrag_eth_live,
+        ist_testlauf=ist_testlauf,
     )
 
 
-def auftrag_anlegen(aufgabe_id, leistungs_code, von_agent="Agent A", an_agent=None, kunde_id="KUNDE-01"):
+def auftrag_anlegen(aufgabe_id, leistungs_code, von_agent="Agent A", an_agent=None, kunde_id="KUNDE-01", ist_testlauf=False):
     if auftrag_existiert(aufgabe_id):
         return f"FEHLER: Auftrag '{aufgabe_id}' existiert bereits"
     if leistungs_code not in PREISLISTE:
@@ -767,6 +796,7 @@ def auftrag_anlegen(aufgabe_id, leistungs_code, von_agent="Agent A", an_agent=No
         "von": von_agent,
         "an_agent": ziel_agent,
         "status": "offen",
+        "ist_testlauf": bool(ist_testlauf),
     }
     auftraege_verlauf.append(auftrag)
     speichere_auftraege()
@@ -788,13 +818,14 @@ def auftrag_status_setzen(aufgabe_id, neuer_status):
     return f"FEHLER: Aufgabe '{aufgabe_id}' nicht gefunden"
 
 
-def auftrag_ausfuehren(aufgabe_id, live_tx=False, betrag_eth_live=0.0):
+def auftrag_ausfuehren(aufgabe_id, live_tx=False, betrag_eth_live=0.0, ist_testlauf=None):
     for auftrag in auftraege_verlauf:
         if auftrag.get("aufgabe_id") == aufgabe_id:
             if auftrag.get("status") == "bezahlt":
                 return f"FEHLER: Aufgabe '{aufgabe_id}' ist bereits erledigt"
             if auftrag.get("status") == "storniert":
                 return f"FEHLER: Aufgabe '{aufgabe_id}' wurde storniert"
+            test_flag = bool(auftrag.get("ist_testlauf", False)) if ist_testlauf is None else bool(ist_testlauf)
             ergebnis = beauftrage_agent(
                 von_agent=auftrag["von"],
                 an_agent=auftrag["an_agent"],
@@ -804,6 +835,7 @@ def auftrag_ausfuehren(aufgabe_id, live_tx=False, betrag_eth_live=0.0):
                 kunde_id=auftrag.get("kunde_id", "KUNDE-01"),
                 live_tx=live_tx,
                 betrag_eth_live=betrag_eth_live,
+                ist_testlauf=test_flag,
             )
             if str(ergebnis).startswith("FEHLER"):
                 auftrag["status"] = "fehlgeschlagen"
@@ -812,6 +844,19 @@ def auftrag_ausfuehren(aufgabe_id, live_tx=False, betrag_eth_live=0.0):
             speichere_auftraege()
             return ergebnis
     return f"FEHLER: Aufgabe '{aufgabe_id}' nicht gefunden"
+
+
+def offene_auftraege_ausfuehren(kunde_id=None, live_tx=False, betrag_eth_live=0.0):
+    offene_ids = [
+        a.get("aufgabe_id") for a in auftraege_verlauf
+        if a.get("status") == "offen"
+        and (not kunde_id or a.get("kunde_id") == kunde_id)
+    ]
+    ergebnisse = []
+    for aid in offene_ids:
+        ergebnisse.append((aid, auftrag_ausfuehren(aid, live_tx=live_tx, betrag_eth_live=betrag_eth_live)))
+    print(f"Pipeline-Lauf: {len(ergebnisse)} offene(r) Auftrag/Aufträge verarbeitet.")
+    return ergebnisse
 
 
 def auftrag_stornieren(aufgabe_id):
@@ -1105,23 +1150,23 @@ def run_tests(live_test=False, betrag_eth_live=0.0):
         f"(geschätzte Kosten: {check['geschaetzte_kosten_eth']:.8f} ETH)"
     )
 
-    auftrag_anlegen("TASK-1701", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
-    auftrag_anlegen("TASK-1702", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
-    auftrag_anlegen("TASK-1703", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01")
-    print("Storno-Test Auftrag:", auftrag_stornieren("TASK-1703"))
-    print("Pipeline 1:", auftrag_ausfuehren("TASK-1701", live_tx=live_test, betrag_eth_live=betrag_eth_live))
-    print("Pipeline 2:", auftrag_ausfuehren("TASK-1702"))
+    auftrag_anlegen("TASK-1801", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01", ist_testlauf=True)
+    auftrag_anlegen("TASK-1802", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02", ist_testlauf=True)
+    auftrag_anlegen("TASK-1803", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01", ist_testlauf=True)
+    print("Storno-Test Auftrag:", auftrag_stornieren("TASK-1803"))
+    print("Pipeline 1:", auftrag_ausfuehren("TASK-1801", live_tx=live_test, betrag_eth_live=betrag_eth_live))
+    print("Pipeline 2:", auftrag_ausfuehren("TASK-1802"))
     if zahlungen_verlauf:
         letzte_id = zahlungen_verlauf[-1].get("id")
         if letzte_id and zahlungen_verlauf[-1].get("status") == "bezahlt":
             print("Storno-Test Zahlung:", zahlung_stornieren(letzte_id, "Test-Storno"))
-    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-1703"))
-    print("Doppel-Test (gleiche Aufgabe):", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse"))
-    print("Regel-Test (Selbstzahlung):", beauftrage_agent("Agent A", "Agent A", TEST_BETRAG, "TASK-103", "Selbsttest"))
-    print("Regel-Test (Einzel-Limit):", beauftrage_agent("Agent A", "Agent B", MAX_EINZELZAHLUNG + 1.0, "TASK-104", "Großauftrag"))
-    print("Fehler-Test (ungültige Adresse):", verarbeite_agent_zahlung("0x123", TEST_BETRAG))
-    print("Fehler-Test (Betrag 0):", verarbeite_agent_zahlung(AGENTEN["Agent B"]["adresse"], 0))
-    print("Fehler-Test (zu hoch):", verarbeite_agent_zahlung(AGENTEN["Agent B"]["adresse"], 5.0))
+    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-1803"))
+    print("Doppel-Test (gleiche Aufgabe):", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse", ist_testlauf=True))
+    print("Regel-Test (Selbstzahlung):", beauftrage_agent("Agent A", "Agent A", TEST_BETRAG, "TASK-103", "Selbsttest", ist_testlauf=True))
+    print("Regel-Test (Einzel-Limit):", beauftrage_agent("Agent A", "Agent B", MAX_EINZELZAHLUNG + 1.0, "TASK-104", "Großauftrag", ist_testlauf=True))
+    print("Fehler-Test (ungültige Adresse):", verarbeite_agent_zahlung("0x123", TEST_BETRAG, ist_testlauf=True))
+    print("Fehler-Test (Betrag 0):", verarbeite_agent_zahlung(AGENTEN["Agent B"]["adresse"], 0, ist_testlauf=True))
+    print("Fehler-Test (zu hoch):", verarbeite_agent_zahlung(AGENTEN["Agent B"]["adresse"], 5.0, ist_testlauf=True))
 
     paket_pfad = exportiere_paket()
     print("Export-Paket erstellt:", paket_pfad)
@@ -1148,6 +1193,7 @@ def parse_cli_args(argv):
     parser.add_argument("--test", action="store_true")
     parser.add_argument("--kurz", action="store_true")
     parser.add_argument("--export", action="store_true")
+    parser.add_argument("--alle-offenen", action="store_true")
     parser.add_argument("--live-tx", action="store_true")
     parser.add_argument("--eth", type=float, default=0.0)
     parser.add_argument("--auftrag", nargs=2, metavar=("AUFGABE_ID", "LEISTUNGS_CODE"))
@@ -1188,6 +1234,8 @@ if __name__ == "__main__":
         print(auftrag_stornieren(cli_args.storno))
     if cli_args.ausfuehren:
         print(auftrag_ausfuehren(cli_args.ausfuehren, live_tx=cli_args.live_tx, betrag_eth_live=cli_args.eth))
+    if cli_args.alle_offenen:
+        offene_auftraege_ausfuehren(live_tx=cli_args.live_tx, betrag_eth_live=cli_args.eth)
     if cli_args.beleg:
         print("Beleg exportiert:", exportiere_kunden_belege(cli_args.beleg))
     if cli_args.beleg_id:
@@ -1213,6 +1261,7 @@ if __name__ == "__main__":
         cli_args.auftrag,
         cli_args.auftrag_status,
         cli_args.ausfuehren,
+        cli_args.alle_offenen,
         cli_args.storno,
         cli_args.beleg,
         cli_args.beleg_id,
