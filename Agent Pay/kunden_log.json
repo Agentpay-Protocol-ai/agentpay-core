@@ -1,0 +1,17 @@
+{
+  "KUNDE-01": {
+    "name": "Standard-Mandant",
+    "tarif_faktor": 1.0,
+    "tageslimit": 1.0
+  },
+  "KUNDE-02": {
+    "name": "Partner-Projekt",
+    "tarif_faktor": 1.0,
+    "tageslimit": 1.0
+  },
+  "KUNDE-03": {
+    "name": "Pilot-Kunde",
+    "tarif_faktor": 1.2,
+    "tageslimit": 1.0
+  }
+}
