@@ -71,12 +71,12 @@ AGENTEN = {
     },
 }
 
-KUNDEN = {
+DEFAULT_KUNDEN = {
     "KUNDE-01": {"name": "Standard-Mandant", "tarif_faktor": 1.0, "tageslimit": TAGESLIMIT},
     "KUNDE-02": {"name": "Partner-Projekt", "tarif_faktor": 1.0, "tageslimit": TAGESLIMIT},
 }
 
-PREISLISTE = {
+DEFAULT_PREISLISTE = {
     "MARKTDATEN_ANALYSE": {"titel": "Marktdaten-Analyse", "preis": TEST_BETRAG, "standard_agent": "Agent B"},
     "QUALITAETS_CHECK": {"titel": "Qualitätscheck & Report", "preis": TEST_BETRAG, "standard_agent": "Agent C"},
     "SONDER_AUSWERTUNG": {"titel": "Sonder-Auswertung", "preis": min(MAX_EINZELZAHLUNG, 0.15), "standard_agent": "Agent B"},
@@ -86,9 +86,23 @@ log_datei = "zahlungen_log.json"
 csv_datei = "abrechnung_export.csv"
 auftraege_datei = "auftraege_log.json"
 auftraege_csv_datei = "auftraege_export.csv"
+kunden_datei = "kunden_log.json"
+leistungen_datei = "leistungen_log.json"
 backup_ordner = "backups"
 belege_ordner = "belege"
 export_ordner = "exports"
+
+if os.path.exists(kunden_datei):
+    with open(kunden_datei, "r", encoding="utf-8") as datei:
+        KUNDEN = json.load(datei)
+else:
+    KUNDEN = dict(DEFAULT_KUNDEN)
+
+if os.path.exists(leistungen_datei):
+    with open(leistungen_datei, "r", encoding="utf-8") as datei:
+        PREISLISTE = json.load(datei)
+else:
+    PREISLISTE = dict(DEFAULT_PREISLISTE)
 
 if os.path.exists(log_datei):
     with open(log_datei, "r", encoding="utf-8") as datei:
@@ -147,6 +161,16 @@ def speichere_log():
 def speichere_auftraege():
     with open(auftraege_datei, "w", encoding="utf-8") as datei:
         json.dump(auftraege_verlauf, datei, indent=2, ensure_ascii=False)
+
+
+def speichere_kunden():
+    with open(kunden_datei, "w", encoding="utf-8") as datei:
+        json.dump(KUNDEN, datei, indent=2, ensure_ascii=False)
+
+
+def speichere_leistungen():
+    with open(leistungen_datei, "w", encoding="utf-8") as datei:
+        json.dump(PREISLISTE, datei, indent=2, ensure_ascii=False)
 
 
 def log_snapshot():
@@ -283,6 +307,39 @@ def log_struktur_check():
             fehler += 1
     print(f"Log-Struktur-Check: {len(zahlungen_verlauf)} Einträge geprüft | {fehler} unvollständig")
     return fehler == 0
+
+
+def tx_receipt_check(tx_hash):
+    if not tx_hash:
+        print("Receipt-Check: Kein TX-Hash angegeben.")
+        return None
+    if not w3.is_connected():
+        print("Receipt-Check: Keine RPC-Verbindung.")
+        return None
+    try:
+        receipt = w3.eth.get_transaction_receipt(tx_hash)
+        status_ok = getattr(receipt, "status", 0) == 1
+        block_nr = getattr(receipt, "blockNumber", None)
+        gas_used = getattr(receipt, "gasUsed", None)
+        print(
+            f"Receipt-Check ({tx_hash[:12]}...): status={'OK (1)' if status_ok else 'FEHLER (0)'} | "
+            f"Block={block_nr} | Gas={gas_used}"
+        )
+        return receipt
+    except Exception as exc:
+        print(f"Receipt-Check ({tx_hash[:12]}...): Noch nicht bestätigt oder nicht gefunden ({exc})")
+        return None
+
+
+def system_gesundheits_check():
+    ok_konfig = konfig_check()
+    ok_struktur = log_struktur_check()
+    ok_integritaet = log_integritaet_check()
+    ok_csv = csv_integritaet_check() and csv_spalten_check()
+    ok_live = live_bereitschaft_check()
+    gesamt_ok = ok_konfig and ok_struktur and ok_integritaet and ok_csv
+    print(f"Gesundheits-Check: {'ALLES STABIL' if gesamt_ok else 'AUFFÄLLIGKEITEN'} | Live-bereit: {ok_live}")
+    return gesamt_ok
 
 
 def reset_log():
@@ -468,6 +525,7 @@ def kunde_anlegen(kunde_id, name, tarif_faktor=1.0, tageslimit=TAGESLIMIT):
         "tarif_faktor": float(tarif_faktor),
         "tageslimit": float(tageslimit),
     }
+    speichere_kunden()
     return f"Kunde '{kunde_id}' ({name}, Faktor {float(tarif_faktor):.2f}, Limit {float(tageslimit):.4f}) gespeichert."
 
 
@@ -475,6 +533,7 @@ def kunde_tarif_setzen(kunde_id, tarif_faktor):
     if kunde_id not in KUNDEN:
         return f"FEHLER: Kunde '{kunde_id}' nicht gefunden"
     KUNDEN[kunde_id]["tarif_faktor"] = float(tarif_faktor)
+    speichere_kunden()
     return f"Tarif-Faktor für '{kunde_id}' auf {float(tarif_faktor):.2f} gesetzt."
 
 
@@ -520,6 +579,7 @@ def leistung_anlegen(code, titel, preis, standard_agent="Agent B"):
     if float(preis) <= 0:
         return "FEHLER: Preis muss größer als 0 sein"
     PREISLISTE[code] = {"titel": titel, "preis": float(preis), "standard_agent": standard_agent}
+    speichere_leistungen()
     return f"Leistung '{code}' ({titel}, {float(preis):.4f} USDC -> {standard_agent}) angelegt."
 
 
@@ -872,8 +932,10 @@ def auftrag_anlegen(aufgabe_id, leistungs_code, von_agent="Agent A", an_agent=No
         return f"FEHLER: Auftrag '{aufgabe_id}' existiert bereits"
     if leistungs_code not in PREISLISTE:
         return f"FEHLER: Unbekannter Leistungscode '{leistungs_code}'"
+    if kunde_id not in KUNDEN:
+        return f"FEHLER: Unbekannter Kunde '{kunde_id}'"
     paket = PREISLISTE[leistungs_code]
-    kunde = KUNDEN.get(kunde_id, {"tarif_faktor": 1.0})
+    kunde = KUNDEN[kunde_id]
     ziel_agent = an_agent or paket["standard_agent"]
     betrag = round(float(paket["preis"]) * float(kunde.get("tarif_faktor", 1.0)), 6)
     auftrag = {
@@ -1221,12 +1283,7 @@ def tagesabschluss(nur_echtlauf=False):
 
 def betriebs_report(nur_echtlauf=False):
     system_status()
-    konfig_check()
-    log_struktur_check()
-    log_integritaet_check()
-    csv_integritaet_check()
-    csv_spalten_check()
-    live_bereitschaft_check()
+    system_gesundheits_check()
     umsatz_uebersicht(nur_echtlauf=nur_echtlauf)
     agenten_report(nur_echtlauf=nur_echtlauf)
     agent_abrechnung(nur_echtlauf=nur_echtlauf)
@@ -1263,17 +1320,17 @@ def run_tests(live_test=False, betrag_eth_live=0.0):
         f"(geschätzte Kosten: {check['geschaetzte_kosten_eth']:.8f} ETH)"
     )
 
-    auftrag_anlegen("TASK-2001", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01", ist_testlauf=True)
-    auftrag_anlegen("TASK-2002", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02", ist_testlauf=True)
-    auftrag_anlegen("TASK-2003", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01", ist_testlauf=True)
-    print("Storno-Test Auftrag:", auftrag_stornieren("TASK-2003"))
-    print("Pipeline 1:", auftrag_ausfuehren("TASK-2001", live_tx=live_test, betrag_eth_live=betrag_eth_live))
-    print("Pipeline 2:", auftrag_ausfuehren("TASK-2002"))
+    auftrag_anlegen("TASK-2101", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01", ist_testlauf=True)
+    auftrag_anlegen("TASK-2102", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02", ist_testlauf=True)
+    auftrag_anlegen("TASK-2103", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01", ist_testlauf=True)
+    print("Storno-Test Auftrag:", auftrag_stornieren("TASK-2103"))
+    print("Pipeline 1:", auftrag_ausfuehren("TASK-2101", live_tx=live_test, betrag_eth_live=betrag_eth_live))
+    print("Pipeline 2:", auftrag_ausfuehren("TASK-2102"))
     if zahlungen_verlauf:
         letzte_id = zahlungen_verlauf[-1].get("id")
         if letzte_id and zahlungen_verlauf[-1].get("status") == "bezahlt":
             print("Storno-Test Zahlung:", zahlung_stornieren(letzte_id, "Test-Storno"))
-    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-2003"))
+    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-2103"))
     print("Doppel-Test (gleiche Aufgabe):", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse", ist_testlauf=True))
     print("Regel-Test (Selbstzahlung):", beauftrage_agent("Agent A", "Agent A", TEST_BETRAG, "TASK-103", "Selbsttest", ist_testlauf=True))
     print("Regel-Test (Einzel-Limit):", beauftrage_agent("Agent A", "Agent B", MAX_EINZELZAHLUNG + 1.0, "TASK-104", "Großauftrag", ist_testlauf=True))
@@ -1311,6 +1368,8 @@ def parse_cli_args(argv):
     parser.add_argument("--kunden-limits", action="store_true")
     parser.add_argument("--kunden-details", action="store_true")
     parser.add_argument("--auftraege-status", action="store_true")
+    parser.add_argument("--gesundheit", action="store_true")
+    parser.add_argument("--tx-check", metavar="TX_HASH")
     parser.add_argument("--live-tx", action="store_true")
     parser.add_argument("--eth", type=float, default=0.0)
     parser.add_argument("--auftrag", nargs=2, metavar=("AUFGABE_ID", "LEISTUNGS_CODE"))
@@ -1369,6 +1428,10 @@ if __name__ == "__main__":
         kunden_detail_report()
     if cli_args.auftraege_status:
         auftraege_status_report()
+    if cli_args.gesundheit:
+        system_gesundheits_check()
+    if cli_args.tx_check:
+        tx_receipt_check(cli_args.tx_check)
     if cli_args.export:
         print("Export-Paket erstellt:", exportiere_paket())
     if cli_args.kurz:
@@ -1394,6 +1457,8 @@ if __name__ == "__main__":
         cli_args.kunden_limits,
         cli_args.kunden_details,
         cli_args.auftraege_status,
+        cli_args.gesundheit,
+        cli_args.tx_check,
         cli_args.export,
     ]):
         betriebs_report(nur_echtlauf=cli_args.nur_echtlauf)
