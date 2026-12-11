@@ -25,6 +25,7 @@ GEBUEHR_PROZENT = float(os.getenv("GEBUEHR_PROZENT", "1.0"))
 TEST_BETRAG = float(os.getenv("TEST_BETRAG", "0.05"))
 LIVE_MODE = os.getenv("LIVE_MODE", "false").strip().lower() in ("1", "true", "yes", "ja")
 RUN_TESTS_DEFAULT = os.getenv("RUN_TESTS", "false").strip().lower() in ("1", "true", "yes", "ja")
+WARTE_AUF_RECEIPT = os.getenv("WARTE_AUF_RECEIPT", "false").strip().lower() in ("1", "true", "yes", "ja")
 
 w3 = Web3(Web3.HTTPProvider(RPC_URL))
 print("Verbunden mit Base Sepolia:", w3.is_connected())
@@ -119,6 +120,7 @@ ZAHLUNG_SPALTEN = [
     "gebuehr",
     "gesamtkosten",
     "modus",
+    "tx_hash",
 ]
 
 
@@ -340,6 +342,7 @@ def logge_abgelehnte_zahlung(empfaenger_adresse, betrag, von_agent, an_agent, au
     eintrag = {
         "id": zahlungs_id,
         "beleg_id": "",
+        "tx_hash": "",
         "zeitstempel": datetime.now().isoformat(timespec="seconds"),
         "kunde_id": kunde_id,
         "aufgabe_id": aufgabe_id,
@@ -387,9 +390,9 @@ def dry_run_tx(ziel_adresse, betrag_eth=0.0):
     }
 
 
-def sende_base_sepolia_tx(ziel_adresse, betrag_eth):
+def sende_base_sepolia_tx(ziel_adresse, betrag_eth, warte_receipt=WARTE_AUF_RECEIPT):
     if not LIVE_MODE:
-        return "SIMULATION (LIVE_MODE ist deaktiviert)"
+        return "SIMULATION", ""
     if not PRIVATE_KEY:
         raise ValueError("PRIVATE_KEY fehlt in der .env für LIVE_MODE=true.")
     if not w3.is_connected():
@@ -414,8 +417,15 @@ def sende_base_sepolia_tx(ziel_adresse, betrag_eth):
         "chainId": w3.eth.chain_id,
     }
     signed_tx = w3.eth.account.sign_transaction(tx, private_key=PRIVATE_KEY)
-    tx_hash = w3.eth.send_raw_transaction(signed_tx.raw_transaction)
-    return str(w3.to_hex(tx_hash))
+    tx_hash_hex = str(w3.to_hex(w3.eth.send_raw_transaction(signed_tx.raw_transaction)))
+
+    if warte_receipt:
+        receipt = w3.eth.wait_for_transaction_receipt(tx_hash_hex, timeout=120)
+        if getattr(receipt, "status", 1) == 0:
+            raise RuntimeError(f"On-Chain-Transaktion fehlgeschlagen (Receipt status=0): {tx_hash_hex}")
+        return "LIVE_BESTAETIGT", tx_hash_hex
+
+    return "LIVE_GESENDET", tx_hash_hex
 
 
 def verarbeite_agent_zahlung(
@@ -428,6 +438,7 @@ def verarbeite_agent_zahlung(
     leistung="Datenanalyse",
     kunde_id="KUNDE-01",
     live_tx=False,
+    betrag_eth_live=0.0,
 ):
     global zahlungs_zaehler
 
@@ -468,12 +479,21 @@ def verarbeite_agent_zahlung(
     ziel = str(Web3.to_checksum_address(empfaenger_adresse.strip()))
 
     tx_status = "SIMULATION"
+    tx_hash = ""
     if live_tx and LIVE_MODE:
-        tx_status = sende_base_sepolia_tx(ziel, 0.0)
+        try:
+            tx_status, tx_hash = sende_base_sepolia_tx(ziel, betrag_eth_live)
+        except Exception as exc:
+            zahlungs_zaehler -= 1
+            return logge_abgelehnte_zahlung(
+                ziel, betrag, von_agent, an_agent, aufgabe_id, leistung,
+                f"FEHLER: Live-TX fehlgeschlagen ({exc})", kunde_id=kunde_id
+            )
 
     eintrag = {
         "id": zahlungs_id,
         "beleg_id": beleg_id,
+        "tx_hash": tx_hash,
         "zeitstempel": datetime.now().isoformat(timespec="seconds"),
         "kunde_id": kunde_id,
         "aufgabe_id": aufgabe_id,
@@ -493,15 +513,16 @@ def verarbeite_agent_zahlung(
     zahlungen_verlauf.append(eintrag)
     speichere_log()
 
+    hash_info = f" | TX: {tx_hash[:12]}..." if tx_hash else ""
     meldung = (
         f"[{zahlungs_id} | {beleg_id} | {kunde_id}] {von_agent} -> {an_agent} ({leistung}): "
-        f"{auszahlung:.4f} USDC netto (Gebühr: {gebuehr:.4f} USDC) [{tx_status}]"
+        f"{auszahlung:.4f} USDC netto (Gebühr: {gebuehr:.4f} USDC) [{tx_status}{hash_info}]"
     )
     status_bericht()
     return meldung
 
 
-def beauftrage_agent(von_agent, an_agent, betrag, aufgabe_id, leistung, kunde_id="KUNDE-01"):
+def beauftrage_agent(von_agent, an_agent, betrag, aufgabe_id, leistung, kunde_id="KUNDE-01", live_tx=False, betrag_eth_live=0.0):
     if an_agent not in AGENTEN:
         return logge_abgelehnte_zahlung(
             "", betrag, von_agent, an_agent, aufgabe_id, leistung,
@@ -517,6 +538,8 @@ def beauftrage_agent(von_agent, an_agent, betrag, aufgabe_id, leistung, kunde_id
         aufgabe_id=aufgabe_id,
         leistung=leistung,
         kunde_id=kunde_id,
+        live_tx=live_tx,
+        betrag_eth_live=betrag_eth_live,
     )
 
 
@@ -543,7 +566,7 @@ def auftrag_anlegen(aufgabe_id, leistungs_code, von_agent="Agent A", an_agent=No
     return auftrag
 
 
-def auftrag_ausfuehren(aufgabe_id):
+def auftrag_ausfuehren(aufgabe_id, live_tx=False, betrag_eth_live=0.0):
     for auftrag in auftraege_verlauf:
         if auftrag.get("aufgabe_id") == aufgabe_id:
             if auftrag.get("status") == "bezahlt":
@@ -557,6 +580,8 @@ def auftrag_ausfuehren(aufgabe_id):
                 aufgabe_id=auftrag["aufgabe_id"],
                 leistung=auftrag["leistung"],
                 kunde_id=auftrag.get("kunde_id", "KUNDE-01"),
+                live_tx=live_tx,
+                betrag_eth_live=betrag_eth_live,
             )
             if str(ergebnis).startswith("FEHLER"):
                 auftrag["status"] = "fehlgeschlagen"
@@ -761,23 +786,23 @@ def betriebs_report():
     tagesabschluss()
 
 
-def run_tests():
+def run_tests(live_test=False, betrag_eth_live=0.0):
     print("Starte geschäftsnahen Agenten-Workflow...")
     time.sleep(0.5)
 
-    check = dry_run_tx(AGENTEN["Agent B"]["adresse"], 0.0)
+    check = dry_run_tx(AGENTEN["Agent B"]["adresse"], betrag_eth_live)
     print(
         f"Dry-Run Base Sepolia: Guthaben ausreichend = {check['guthaben_ausreichend']} "
         f"(geschätzte Kosten: {check['geschaetzte_kosten_eth']:.8f} ETH)"
     )
 
-    auftrag_anlegen("TASK-1101", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
-    auftrag_anlegen("TASK-1102", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
-    auftrag_anlegen("TASK-1103", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01")
-    print("Storno-Test:", auftrag_stornieren("TASK-1103"))
-    print("Pipeline 1:", auftrag_ausfuehren("TASK-1101"))
-    print("Pipeline 2:", auftrag_ausfuehren("TASK-1102"))
-    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-1103"))
+    auftrag_anlegen("TASK-1201", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
+    auftrag_anlegen("TASK-1202", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
+    auftrag_anlegen("TASK-1203", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01")
+    print("Storno-Test:", auftrag_stornieren("TASK-1203"))
+    print("Pipeline 1:", auftrag_ausfuehren("TASK-1201", live_tx=live_test, betrag_eth_live=betrag_eth_live))
+    print("Pipeline 2:", auftrag_ausfuehren("TASK-1202"))
+    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-1203"))
     print("Doppel-Test (gleiche Aufgabe):", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse"))
     print("Regel-Test (Selbstzahlung):", beauftrage_agent("Agent A", "Agent A", TEST_BETRAG, "TASK-103", "Selbsttest"))
     print("Regel-Test (Einzel-Limit):", beauftrage_agent("Agent A", "Agent B", MAX_EINZELZAHLUNG + 1.0, "TASK-104", "Großauftrag"))
@@ -805,6 +830,8 @@ def run_tests():
 def parse_cli_args(argv):
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--test", action="store_true")
+    parser.add_argument("--live-tx", action="store_true")
+    parser.add_argument("--eth", type=float, default=0.0)
     parser.add_argument("--auftrag", nargs=2, metavar=("AUFGABE_ID", "LEISTUNGS_CODE"))
     parser.add_argument("--kunde", default="KUNDE-01")
     parser.add_argument("--von", default="Agent A")
@@ -823,11 +850,11 @@ if __name__ == "__main__":
     if cli_args.storno:
         print(auftrag_stornieren(cli_args.storno))
     if cli_args.ausfuehren:
-        print(auftrag_ausfuehren(cli_args.ausfuehren))
+        print(auftrag_ausfuehren(cli_args.ausfuehren, live_tx=cli_args.live_tx, betrag_eth_live=cli_args.eth))
     if cli_args.beleg:
         print("Beleg exportiert:", exportiere_kunden_belege(cli_args.beleg))
 
     if cli_args.test or RUN_TESTS_DEFAULT:
-        run_tests()
+        run_tests(live_test=cli_args.live_tx, betrag_eth_live=cli_args.eth)
     elif not any([cli_args.auftrag, cli_args.ausfuehren, cli_args.storno, cli_args.beleg]):
         betriebs_report()
