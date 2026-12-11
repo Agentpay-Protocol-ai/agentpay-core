@@ -1,0 +1,25 @@
+aufgabe_id,kunde_id,erstellt_am,leistungs_code,leistung,betrag,von,an_agent,status
+TASK-201,,2026-12-11T23:20:38,MARKTDATEN_ANALYSE,Marktdaten-Analyse,0.05,Agent A,Agent B,bezahlt
+TASK-202,,2026-12-11T23:20:38,QUALITAETS_CHECK,Qualitätscheck & Report,0.05,Agent B,Agent C,bezahlt
+TASK-301,KUNDE-01,2026-12-11T23:21:36,MARKTDATEN_ANALYSE,Marktdaten-Analyse,0.05,Agent A,Agent B,bezahlt
+TASK-302,KUNDE-02,2026-12-11T23:21:36,QUALITAETS_CHECK,Qualitätscheck & Report,0.05,Agent B,Agent C,bezahlt
+TASK-301,KUNDE-01,2026-12-11T23:21:59,MARKTDATEN_ANALYSE,Marktdaten-Analyse,0.05,Agent A,Agent B,offen
+TASK-302,KUNDE-02,2026-12-11T23:21:59,QUALITAETS_CHECK,Qualitätscheck & Report,0.05,Agent B,Agent C,offen
+TASK-301,KUNDE-01,2026-12-11T23:22:42,MARKTDATEN_ANALYSE,Marktdaten-Analyse,0.05,Agent A,Agent B,offen
+TASK-302,KUNDE-02,2026-12-11T23:22:42,QUALITAETS_CHECK,Qualitätscheck & Report,0.05,Agent B,Agent C,offen
+TASK-301,KUNDE-01,2026-12-11T23:22:53,MARKTDATEN_ANALYSE,Marktdaten-Analyse,0.05,Agent A,Agent B,offen
+TASK-302,KUNDE-02,2026-12-11T23:22:53,QUALITAETS_CHECK,Qualitätscheck & Report,0.05,Agent B,Agent C,offen
+TASK-501,KUNDE-01,2026-12-11T23:24:01,MARKTDATEN_ANALYSE,Marktdaten-Analyse,0.05,Agent A,Agent B,bezahlt
+TASK-502,KUNDE-02,2026-12-11T23:24:01,QUALITAETS_CHECK,Qualitätscheck & Report,0.05,Agent B,Agent C,bezahlt
+TASK-501,KUNDE-01,2026-12-11T23:24:08,MARKTDATEN_ANALYSE,Marktdaten-Analyse,0.05,Agent A,Agent B,offen
+TASK-502,KUNDE-02,2026-12-11T23:24:08,QUALITAETS_CHECK,Qualitätscheck & Report,0.05,Agent B,Agent C,offen
+TASK-501,KUNDE-01,2026-12-11T23:25:09,MARKTDATEN_ANALYSE,Marktdaten-Analyse,0.05,Agent A,Agent B,offen
+TASK-502,KUNDE-02,2026-12-11T23:25:09,QUALITAETS_CHECK,Qualitätscheck & Report,0.05,Agent B,Agent C,offen
+TASK-501,KUNDE-01,2026-12-11T23:25:23,MARKTDATEN_ANALYSE,Marktdaten-Analyse,0.05,Agent A,Agent B,offen
+TASK-502,KUNDE-02,2026-12-11T23:25:23,QUALITAETS_CHECK,Qualitätscheck & Report,0.05,Agent B,Agent C,offen
+TASK-701,KUNDE-01,2026-12-11T23:26:28,MARKTDATEN_ANALYSE,Marktdaten-Analyse,0.05,Agent A,Agent B,bezahlt
+TASK-702,KUNDE-02,2026-12-11T23:26:28,QUALITAETS_CHECK,Qualitätscheck & Report,0.05,Agent B,Agent C,bezahlt
+TASK-703,KUNDE-01,2026-12-11T23:26:28,SONDER_AUSWERTUNG,Sonder-Auswertung,0.15,Agent A,Agent B,storniert
+TASK-701,KUNDE-01,2026-12-11T23:26:41,MARKTDATEN_ANALYSE,Marktdaten-Analyse,0.05,Agent A,Agent B,offen
+TASK-702,KUNDE-02,2026-12-11T23:26:41,QUALITAETS_CHECK,Qualitätscheck & Report,0.05,Agent B,Agent C,offen
+TASK-703,KUNDE-01,2026-12-11T23:26:41,SONDER_AUSWERTUNG,Sonder-Auswertung,0.15,Agent A,Agent B,offen

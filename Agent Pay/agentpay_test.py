@@ -80,6 +80,7 @@ PREISLISTE = {
 log_datei = "zahlungen_log.json"
 csv_datei = "abrechnung_export.csv"
 auftraege_datei = "auftraege_log.json"
+auftraege_csv_datei = "auftraege_export.csv"
 backup_ordner = "backups"
 
 if os.path.exists(log_datei):
@@ -144,6 +145,26 @@ def exportiere_csv(ziel_datei=csv_datei):
     return ziel_datei
 
 
+def exportiere_auftraege_csv(ziel_datei=auftraege_csv_datei):
+    spalten = [
+        "aufgabe_id",
+        "kunde_id",
+        "erstellt_am",
+        "leistungs_code",
+        "leistung",
+        "betrag",
+        "von",
+        "an_agent",
+        "status",
+    ]
+    with open(ziel_datei, "w", newline="", encoding="utf-8") as datei:
+        writer = csv.DictWriter(datei, fieldnames=spalten, extrasaction="ignore")
+        writer.writeheader()
+        for eintrag in auftraege_verlauf:
+            writer.writerow(eintrag)
+    return ziel_datei
+
+
 def reset_log():
     global zahlungen_verlauf, zahlungs_zaehler, auftraege_verlauf
     log_snapshot()
@@ -153,17 +174,31 @@ def reset_log():
     speichere_log()
     speichere_auftraege()
     exportiere_csv()
-    print("Zahlungslog, Aufträge und CSV-Export wurden zurückgesetzt (Snapshot gesichert).")
+    exportiere_auftraege_csv()
+    print("Zahlungslog, Aufträge und CSV-Exporte wurden zurückgesetzt (Snapshot gesichert).")
 
 
 def heutiges_datum():
     return datetime.now().strftime("%Y-%m-%d")
 
 
+def aktueller_monat():
+    return datetime.now().strftime("%Y-%m")
+
+
 def bezahlte_zahlungen():
     return [
         eintrag for eintrag in zahlungen_verlauf
         if eintrag.get("status", "bezahlt") == "bezahlt"
+    ]
+
+
+def zahlungen_im_monat(monat=None, nur_bezahlt=True):
+    ziel_monat = monat or aktueller_monat()
+    return [
+        eintrag for eintrag in zahlungen_verlauf
+        if str(eintrag.get("zeitstempel", "")).startswith(ziel_monat)
+        and (not nur_bezahlt or eintrag.get("status", "bezahlt") == "bezahlt")
     ]
 
 
@@ -434,6 +469,8 @@ def auftrag_ausfuehren(aufgabe_id):
         if auftrag.get("aufgabe_id") == aufgabe_id:
             if auftrag.get("status") == "bezahlt":
                 return f"FEHLER: Aufgabe '{aufgabe_id}' ist bereits erledigt"
+            if auftrag.get("status") == "storniert":
+                return f"FEHLER: Aufgabe '{aufgabe_id}' wurde storniert"
             ergebnis = beauftrage_agent(
                 von_agent=auftrag["von"],
                 an_agent=auftrag["an_agent"],
@@ -451,8 +488,36 @@ def auftrag_ausfuehren(aufgabe_id):
     return f"FEHLER: Aufgabe '{aufgabe_id}' nicht gefunden"
 
 
+def auftrag_stornieren(aufgabe_id):
+    for auftrag in auftraege_verlauf:
+        if auftrag.get("aufgabe_id") == aufgabe_id:
+            if auftrag.get("status") == "bezahlt":
+                return f"FEHLER: Bezahle Aufgabe '{aufgabe_id}' kann nicht storniert werden"
+            auftrag["status"] = "storniert"
+            speichere_auftraege()
+            return f"Auftrag '{aufgabe_id}' wurde storniert."
+    return f"FEHLER: Aufgabe '{aufgabe_id}' nicht gefunden"
+
+
+def kunden_report():
+    bezahlte = bezahlte_zahlungen()
+    print("\n=== Kunden- & Mandantenreport ===")
+    for kid, daten in KUNDEN.items():
+        auftraege_kunde = [a for a in auftraege_verlauf if a.get("kunde_id", "KUNDE-01") == kid]
+        zahlungen_kunde = [e for e in bezahlte if e.get("kunde_id", "KUNDE-01") == kid]
+        brutto = sum(
+            float(e.get("gesamtkosten", float(e["auszahlung"]) + float(e["gebuehr"])))
+            for e in zahlungen_kunde
+        )
+        print(
+            f"  - {kid} ({daten['name']}): {len(auftraege_kunde)} Aufträge | "
+            f"{len(zahlungen_kunde)} bezahlt | Brutto: {brutto:.4f} USDC"
+        )
+    print("=================================\n")
+
+
 def offene_auftraege_report():
-    offene = [a for a in auftraege_verlauf if a.get("status") != "bezahlt"]
+    offene = [a for a in auftraege_verlauf if a.get("status") not in ("bezahlt", "storniert")]
     print(f"\n=== Offene / Nicht bezahlte Aufträge: {len(offene)} ===")
     for a in offene:
         print(
@@ -500,6 +565,21 @@ def gewinn_report():
             kname = KUNDEN.get(kid, {}).get("name", "Mandant")
             print(f"  - {kid} ({kname}): {summe:.4f} USDC")
     print("======================================\n")
+
+
+def monats_report(monat=None):
+    ziel_monat = monat or aktueller_monat()
+    bezahlte_monat = zahlungen_im_monat(monat=ziel_monat, nur_bezahlt=True)
+    alle_monat = zahlungen_im_monat(monat=ziel_monat, nur_bezahlt=False)
+    abgelehnt_monat = [e for e in alle_monat if e.get("status") == "abgelehnt"]
+    brutto = sum(float(e.get("gesamtkosten", float(e["auszahlung"]) + float(e["gebuehr"]))) for e in bezahlte_monat)
+    gebuehren = sum(float(e["gebuehr"]) for e in bezahlte_monat)
+
+    print(f"\n=== Monatsreport ({ziel_monat}) ===")
+    print(f"Bezahlte Aufträge: {len(bezahlte_monat)} | Abgelehnte Versuche: {len(abgelehnt_monat)}")
+    print(f"Brutto-Volumen:    {brutto:.4f} USDC")
+    print(f"Gebühren-Einnahmen:  {gebuehren:.4f} USDC")
+    print("===============================\n")
 
 
 def auswertungs_dashboard():
@@ -564,11 +644,12 @@ def tagesabschluss():
     gebuehr_heute = sum(float(e["gebuehr"]) for e in heutige_bezahlt)
     restbudget = max(0.0, round(TAGESLIMIT - brutto_heute, 6))
     export_pfad = exportiere_csv()
+    auftraege_pfad = exportiere_auftraege_csv()
     print(
         f"Tagesabschluss ({heutiges_datum()}): {len(heutige_bezahlt)} bezahlt, "
         f"{len(nur_abgelehnt)} abgelehnt | Brutto heute: {brutto_heute:.4f} USDC | "
         f"Gebühren heute: {gebuehr_heute:.4f} USDC | Restbudget: {restbudget:.4f} USDC | "
-        f"CSV: {export_pfad}"
+        f"CSV: {export_pfad}, {auftraege_pfad}"
     )
 
 
@@ -582,10 +663,13 @@ def run_tests():
         f"(geschätzte Kosten: {check['geschaetzte_kosten_eth']:.8f} ETH)"
     )
 
-    auftrag_anlegen("TASK-501", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
-    auftrag_anlegen("TASK-502", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
-    print("Pipeline 1:", auftrag_ausfuehren("TASK-501"))
-    print("Pipeline 2:", auftrag_ausfuehren("TASK-502"))
+    auftrag_anlegen("TASK-701", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
+    auftrag_anlegen("TASK-702", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
+    auftrag_anlegen("TASK-703", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01")
+    print("Storno-Test:", auftrag_stornieren("TASK-703"))
+    print("Pipeline 1:", auftrag_ausfuehren("TASK-701"))
+    print("Pipeline 2:", auftrag_ausfuehren("TASK-702"))
+    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-703"))
     print("Doppel-Test (gleiche Aufgabe):", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse"))
     print("Regel-Test (Selbstzahlung):", beauftrage_agent("Agent A", "Agent A", TEST_BETRAG, "TASK-103", "Selbsttest"))
     print("Regel-Test (Einzel-Limit):", beauftrage_agent("Agent A", "Agent B", MAX_EINZELZAHLUNG + 1.0, "TASK-104", "Großauftrag"))
@@ -595,7 +679,9 @@ def run_tests():
 
     umsatz_uebersicht()
     agenten_report()
+    kunden_report()
     gewinn_report()
+    monats_report()
     offene_auftraege_report()
     auswertungs_dashboard()
     tagesabschluss()
