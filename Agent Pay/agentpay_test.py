@@ -241,6 +241,18 @@ def suche_auftraege(kunde_id=None, status=None, agent=None):
     return treffer
 
 
+def log_integritaet_check():
+    abweichungen = 0
+    for e in bezahlte_zahlungen():
+        ausz = float(e.get("auszahlung", 0.0))
+        geb = float(e.get("gebuehr", 0.0))
+        ges = float(e.get("gesamtkosten", ausz + geb))
+        if abs((ausz + geb) - ges) > 1e-5:
+            abweichungen += 1
+    print(f"Integritäts-Check ({len(bezahlte_zahlungen())} bezahlt): {abweichungen} Abweichung(en)")
+    return abweichungen == 0
+
+
 def aufgabe_bereits_bezahlt(aufgabe_id):
     if not aufgabe_id:
         return False
@@ -529,6 +541,18 @@ def auftrag_stornieren(aufgabe_id):
     return f"FEHLER: Aufgabe '{aufgabe_id}' nicht gefunden"
 
 
+def kunden_rechnung(kunde_id):
+    belege = suche_zahlungen(kunde_id=kunde_id, status="bezahlt")
+    brutto = sum(float(e.get("gesamtkosten", float(e["auszahlung"]) + float(e["gebuehr"]))) for e in belege)
+    gebuehr = sum(float(e.get("gebuehr", 0.0)) for e in belege)
+    netto = sum(float(e.get("auszahlung", 0.0)) for e in belege)
+    kname = KUNDEN.get(kunde_id, {}).get("name", "Mandant")
+    print(
+        f"Rechnungsstand {kunde_id} ({kname}): {len(belege)} Belege | "
+        f"Brutto: {brutto:.4f} USDC | Netto: {netto:.4f} USDC | Gebühren: {gebuehr:.4f} USDC"
+    )
+
+
 def kunden_report():
     bezahlte = bezahlte_zahlungen()
     print("\n=== Kunden- & Mandantenreport ===")
@@ -684,9 +708,12 @@ def tagesabschluss():
 
 
 def betriebs_report():
+    log_integritaet_check()
     umsatz_uebersicht()
     agenten_report()
     kunden_report()
+    for kid in KUNDEN:
+        kunden_rechnung(kid)
     gewinn_report()
     monats_report()
     offene_auftraege_report()
@@ -704,13 +731,13 @@ def run_tests():
         f"(geschätzte Kosten: {check['geschaetzte_kosten_eth']:.8f} ETH)"
     )
 
-    auftrag_anlegen("TASK-801", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
-    auftrag_anlegen("TASK-802", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
-    auftrag_anlegen("TASK-803", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01")
-    print("Storno-Test:", auftrag_stornieren("TASK-803"))
-    print("Pipeline 1:", auftrag_ausfuehren("TASK-801"))
-    print("Pipeline 2:", auftrag_ausfuehren("TASK-802"))
-    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-803"))
+    auftrag_anlegen("TASK-901", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
+    auftrag_anlegen("TASK-902", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
+    auftrag_anlegen("TASK-903", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01")
+    print("Storno-Test:", auftrag_stornieren("TASK-903"))
+    print("Pipeline 1:", auftrag_ausfuehren("TASK-901"))
+    print("Pipeline 2:", auftrag_ausfuehren("TASK-902"))
+    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-903"))
     print("Doppel-Test (gleiche Aufgabe):", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse"))
     print("Regel-Test (Selbstzahlung):", beauftrage_agent("Agent A", "Agent A", TEST_BETRAG, "TASK-103", "Selbsttest"))
     print("Regel-Test (Einzel-Limit):", beauftrage_agent("Agent A", "Agent B", MAX_EINZELZAHLUNG + 1.0, "TASK-104", "Großauftrag"))
