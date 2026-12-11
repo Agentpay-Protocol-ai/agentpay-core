@@ -216,6 +216,25 @@ def exportiere_paket():
     return paket_dir
 
 
+def letztes_paket_report():
+    pakete = sorted(os.listdir(export_ordner)) if os.path.isdir(export_ordner) else []
+    if not pakete:
+        print("\n=== Letztes Export-Paket: keines vorhanden ===\n")
+        return None
+    letztes = pakete[-1]
+    summary_pfad = os.path.join(export_ordner, letztes, "summary.json")
+    print(f"\n=== Letztes Export-Paket ({letztes}) ===")
+    if os.path.exists(summary_pfad):
+        with open(summary_pfad, "r", encoding="utf-8") as datei:
+            daten = json.load(datei)
+        for k, v in daten.items():
+            print(f"  - {k}: {v}")
+    else:
+        print("  - Keine summary.json gefunden.")
+    print("============================================\n")
+    return letztes
+
+
 def export_uebersicht():
     pakete = sorted(os.listdir(export_ordner)) if os.path.isdir(export_ordner) else []
     belege = sorted(os.listdir(belege_ordner)) if os.path.isdir(belege_ordner) else []
@@ -421,6 +440,17 @@ def auftraege_suchen_report(kunde_id=None, status=None, agent=None):
     return treffer
 
 
+def auftraege_status_report():
+    zaehler = {}
+    for a in auftraege_verlauf:
+        st = a.get("status", "unbekannt")
+        zaehler[st] = zaehler.get(st, 0) + 1
+    print("\n=== Auftrags-Status-Verteilung ===")
+    for st, anzahl in sorted(zaehler.items()):
+        print(f"  - {st}: {anzahl}")
+    print("==================================\n")
+
+
 def letzte_auftraege_report(anzahl=5):
     auswahl = auftraege_verlauf[-max(1, int(anzahl)):]
     print(f"\n=== Letzte {len(auswahl)} Aufträge ===")
@@ -466,6 +496,22 @@ def kunden_limit_report():
         frei = max(0.0, round(limit - genutzt, 6))
         print(f"  - {kid} ({daten['name']}): genutzt {genutzt:.4f} / {limit:.4f} USDC | frei {frei:.4f} USDC")
     print("===============================\n")
+
+
+def kunden_detail_report():
+    heutige = zahlungen_heute(nur_bezahlt=True)
+    print("\n=== Kunden-Detailübersicht ===")
+    for kid, daten in KUNDEN.items():
+        auftraege_k = [a for a in auftraege_verlauf if a.get("kunde_id") == kid]
+        offen_k = sum(1 for a in auftraege_k if a.get("status") == "offen")
+        bezahlt_k = sum(1 for a in auftraege_k if a.get("status") == "bezahlt")
+        genutzt_heute = sum(float(e.get("gesamtkosten", 0.0)) for e in heutige if e.get("kunde_id") == kid)
+        print(
+            f"  - {kid} ({daten['name']}): Faktor {daten.get('tarif_faktor', 1.0):.2f} | "
+            f"Limit {kunden_tageslimit(kid):.4f} (heute {genutzt_heute:.4f}) | "
+            f"Aufträge: {bezahlt_k} bezahlt, {offen_k} offen"
+        )
+    print("==============================\n")
 
 
 def leistung_anlegen(code, titel, preis, standard_agent="Agent B"):
@@ -921,6 +967,17 @@ def agent_limit_report():
     print("================================\n")
 
 
+def agent_gebuehren_report(nur_echtlauf=False):
+    bezahlte = bezahlte_zahlungen(nur_echtlauf=nur_echtlauf)
+    print("\n=== Agenten-Gebühren & Netto-Auszahlung ===")
+    for agent_name in AGENTEN:
+        treffer = [e for e in bezahlte if e.get("an_agent") == agent_name]
+        netto = sum(float(e.get("auszahlung", 0.0)) for e in treffer)
+        geb = sum(float(e.get("gebuehr", 0.0)) for e in treffer)
+        print(f"  - {agent_name}: {len(treffer)} Buchung(en) | Netto erhalten {netto:.4f} | Gebühren {geb:.4f} USDC")
+    print("============================================\n")
+
+
 def storno_report():
     stornierte = [e for e in zahlungen_verlauf if e.get("status") == "storniert"]
     abgelehnte = [e for e in zahlungen_verlauf if e.get("status") == "abgelehnt"]
@@ -1173,8 +1230,10 @@ def betriebs_report(nur_echtlauf=False):
     umsatz_uebersicht(nur_echtlauf=nur_echtlauf)
     agenten_report(nur_echtlauf=nur_echtlauf)
     agent_abrechnung(nur_echtlauf=nur_echtlauf)
+    agent_gebuehren_report(nur_echtlauf=nur_echtlauf)
     agent_limit_report()
     kunden_report(nur_echtlauf=nur_echtlauf)
+    kunden_detail_report()
     kunden_limit_report()
     for kid in KUNDEN:
         kunden_rechnung(kid, nur_echtlauf=nur_echtlauf)
@@ -1183,12 +1242,14 @@ def betriebs_report(nur_echtlauf=False):
     gewinn_report(nur_echtlauf=nur_echtlauf)
     wochen_report(nur_echtlauf=nur_echtlauf)
     monats_report(nur_echtlauf=nur_echtlauf)
+    auftraege_status_report()
     offene_auftraege_report()
     storno_report()
     letzte_auftraege_report()
     letzte_zahlungen_report()
     auswertungs_dashboard(nur_echtlauf=nur_echtlauf)
     export_uebersicht()
+    letztes_paket_report()
     tagesabschluss(nur_echtlauf=nur_echtlauf)
 
 
@@ -1202,17 +1263,17 @@ def run_tests(live_test=False, betrag_eth_live=0.0):
         f"(geschätzte Kosten: {check['geschaetzte_kosten_eth']:.8f} ETH)"
     )
 
-    auftrag_anlegen("TASK-1901", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01", ist_testlauf=True)
-    auftrag_anlegen("TASK-1902", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02", ist_testlauf=True)
-    auftrag_anlegen("TASK-1903", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01", ist_testlauf=True)
-    print("Storno-Test Auftrag:", auftrag_stornieren("TASK-1903"))
-    print("Pipeline 1:", auftrag_ausfuehren("TASK-1901", live_tx=live_test, betrag_eth_live=betrag_eth_live))
-    print("Pipeline 2:", auftrag_ausfuehren("TASK-1902"))
+    auftrag_anlegen("TASK-2001", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01", ist_testlauf=True)
+    auftrag_anlegen("TASK-2002", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02", ist_testlauf=True)
+    auftrag_anlegen("TASK-2003", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01", ist_testlauf=True)
+    print("Storno-Test Auftrag:", auftrag_stornieren("TASK-2003"))
+    print("Pipeline 1:", auftrag_ausfuehren("TASK-2001", live_tx=live_test, betrag_eth_live=betrag_eth_live))
+    print("Pipeline 2:", auftrag_ausfuehren("TASK-2002"))
     if zahlungen_verlauf:
         letzte_id = zahlungen_verlauf[-1].get("id")
         if letzte_id and zahlungen_verlauf[-1].get("status") == "bezahlt":
             print("Storno-Test Zahlung:", zahlung_stornieren(letzte_id, "Test-Storno"))
-    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-1903"))
+    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-2003"))
     print("Doppel-Test (gleiche Aufgabe):", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse", ist_testlauf=True))
     print("Regel-Test (Selbstzahlung):", beauftrage_agent("Agent A", "Agent A", TEST_BETRAG, "TASK-103", "Selbsttest", ist_testlauf=True))
     print("Regel-Test (Einzel-Limit):", beauftrage_agent("Agent A", "Agent B", MAX_EINZELZAHLUNG + 1.0, "TASK-104", "Großauftrag", ist_testlauf=True))
@@ -1248,6 +1309,8 @@ def parse_cli_args(argv):
     parser.add_argument("--alle-offenen", action="store_true")
     parser.add_argument("--nur-echtlauf", action="store_true")
     parser.add_argument("--kunden-limits", action="store_true")
+    parser.add_argument("--kunden-details", action="store_true")
+    parser.add_argument("--auftraege-status", action="store_true")
     parser.add_argument("--live-tx", action="store_true")
     parser.add_argument("--eth", type=float, default=0.0)
     parser.add_argument("--auftrag", nargs=2, metavar=("AUFGABE_ID", "LEISTUNGS_CODE"))
@@ -1302,6 +1365,10 @@ if __name__ == "__main__":
         auftraege_suchen_report(kunde_id=cli_args.kunde if cli_args.kunde != "KUNDE-01" or cli_args.status or cli_args.agent else None, status=cli_args.status, agent=cli_args.agent)
     if cli_args.kunden_limits:
         kunden_limit_report()
+    if cli_args.kunden_details:
+        kunden_detail_report()
+    if cli_args.auftraege_status:
+        auftraege_status_report()
     if cli_args.export:
         print("Export-Paket erstellt:", exportiere_paket())
     if cli_args.kurz:
@@ -1325,6 +1392,8 @@ if __name__ == "__main__":
         cli_args.suche_zahlung,
         cli_args.suche_auftrag,
         cli_args.kunden_limits,
+        cli_args.kunden_details,
+        cli_args.auftraege_status,
         cli_args.export,
     ]):
         betriebs_report(nur_echtlauf=cli_args.nur_echtlauf)
