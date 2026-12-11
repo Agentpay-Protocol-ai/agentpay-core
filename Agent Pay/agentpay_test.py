@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 import time
@@ -12,8 +13,10 @@ except ImportError:
 
 RPC_URL = os.getenv("RPC_URL", "https://sepolia.base.org")
 WALLET_ADDRESS = os.getenv("WALLET_ADDRESS", "")
+GEBUEHR_WALLET = os.getenv("GEBUEHR_WALLET", "") or WALLET_ADDRESS
 PRIVATE_KEY = os.getenv("PRIVATE_KEY", "")
 TAGESLIMIT = float(os.getenv("TAGESLIMIT", "1.0"))
+MAX_EINZELZAHLUNG = float(os.getenv("MAX_EINZELZAHLUNG", "0.25"))
 GEBUEHR_PROZENT = float(os.getenv("GEBUEHR_PROZENT", "1.0"))
 TEST_BETRAG = float(os.getenv("TEST_BETRAG", "0.05"))
 LIVE_MODE = os.getenv("LIVE_MODE", "false").strip().lower() in ("1", "true", "yes", "ja")
@@ -25,12 +28,14 @@ if w3.is_connected():
 print("--- AgentPay Geschäfts- & Test-Netzwerk gestartet ---")
 print(f"RPC-Endpoint geladen: {RPC_URL}")
 print(f"Wallet-Adresse geladen: {WALLET_ADDRESS}")
+print(f"Tageslimit: {TAGESLIMIT:.4f} | Max. Einzelzahlung: {MAX_EINZELZAHLUNG:.4f} | Gebühr: {GEBUEHR_PROZENT}%")
 print(f"Modus: {'LIVE (Base Sepolia)' if LIVE_MODE else 'SIMULATION'}")
 
 if not RPC_URL or not WALLET_ADDRESS or "hier_eure" in WALLET_ADDRESS:
     raise ValueError("Bitte RPC_URL und eine gültige WALLET_ADDRESS in der .env eintragen.")
 
-checksum_address = Web3.to_checksum_address(WALLET_ADDRESS)
+checksum_address = str(Web3.to_checksum_address(WALLET_ADDRESS))
+gebuehren_ziel_adresse = str(Web3.to_checksum_address(GEBUEHR_WALLET)) if Web3.is_address(GEBUEHR_WALLET) else checksum_address
 balance_wei = w3.eth.get_balance(checksum_address)
 balance_eth = w3.from_wei(balance_wei, "ether")
 print(f"Kontostand ({checksum_address}): {balance_eth} ETH")
@@ -41,29 +46,45 @@ print("Netzwerk Chain-ID:", chain_id)
 gas_gwei = w3.from_wei(w3.eth.gas_price, "gwei")
 print(f"Aktueller Gaspreis: {gas_gwei:.4f} Gwei")
 
-# Feste Agenten-Profile für den Geschäftsablauf
 AGENTEN = {
     "Agent A": {
         "rolle": "Auftraggeber / Koordinator",
         "adresse": checksum_address,
+        "tageslimit": TAGESLIMIT,
     },
     "Agent B": {
         "rolle": "Datenanalyse",
         "adresse": "0x7E919307b19b58058f5b77904fcB85e9709f904f",
+        "tageslimit": TAGESLIMIT,
     },
     "Agent C": {
         "rolle": "Qualitätscheck & Report",
         "adresse": "0x7E919307b19b58058f5b77904fcB85e9709f904f",
+        "tageslimit": TAGESLIMIT,
     },
 }
 
+PREISLISTE = {
+    "MARKTDATEN_ANALYSE": {"titel": "Marktdaten-Analyse", "preis": TEST_BETRAG, "standard_agent": "Agent B"},
+    "QUALITAETS_CHECK": {"titel": "Qualitätscheck & Report", "preis": TEST_BETRAG, "standard_agent": "Agent C"},
+    "SONDER_AUSWERTUNG": {"titel": "Sonder-Auswertung", "preis": min(MAX_EINZELZAHLUNG, 0.15), "standard_agent": "Agent B"},
+}
+
 log_datei = "zahlungen_log.json"
+csv_datei = "abrechnung_export.csv"
+auftraege_datei = "auftraege_log.json"
 
 if os.path.exists(log_datei):
     with open(log_datei, "r", encoding="utf-8") as datei:
         zahlungen_verlauf = json.load(datei)
 else:
     zahlungen_verlauf = []
+
+if os.path.exists(auftraege_datei):
+    with open(auftraege_datei, "r", encoding="utf-8") as datei:
+        auftraege_verlauf = json.load(datei)
+else:
+    auftraege_verlauf = []
 
 zahlungs_zaehler = len(zahlungen_verlauf)
 
@@ -73,25 +94,75 @@ def speichere_log():
         json.dump(zahlungen_verlauf, datei, indent=2, ensure_ascii=False)
 
 
+def speichere_auftraege():
+    with open(auftraege_datei, "w", encoding="utf-8") as datei:
+        json.dump(auftraege_verlauf, datei, indent=2, ensure_ascii=False)
+
+
+def exportiere_csv(ziel_datei=csv_datei):
+    spalten = [
+        "id",
+        "zeitstempel",
+        "aufgabe_id",
+        "leistung",
+        "status",
+        "grund",
+        "von",
+        "an_agent",
+        "an",
+        "gebuehr_an",
+        "auszahlung",
+        "gebuehr",
+        "gesamtkosten",
+        "modus",
+    ]
+    with open(ziel_datei, "w", newline="", encoding="utf-8") as datei:
+        writer = csv.DictWriter(datei, fieldnames=spalten, extrasaction="ignore")
+        writer.writeheader()
+        for eintrag in zahlungen_verlauf:
+            writer.writerow(eintrag)
+    return ziel_datei
+
+
 def reset_log():
-    global zahlungen_verlauf, zahlungs_zaehler
+    global zahlungen_verlauf, zahlungs_zaehler, auftraege_verlauf
     zahlungen_verlauf = []
+    auftraege_verlauf = []
     zahlungs_zaehler = 0
     speichere_log()
-    print("Zahlungslog wurde zurückgesetzt.")
+    speichere_auftraege()
+    exportiere_csv()
+    print("Zahlungslog, Aufträge und CSV-Export wurden zurückgesetzt.")
 
 
 def heutiges_datum():
     return datetime.now().strftime("%Y-%m-%d")
 
 
-def zahlungen_heute():
+def bezahlte_zahlungen():
+    return [
+        eintrag for eintrag in zahlungen_verlauf
+        if eintrag.get("status", "bezahlt") == "bezahlt"
+    ]
+
+
+def zahlungen_heute(nur_bezahlt=True):
     heute = heutiges_datum()
     return [
         eintrag for eintrag in zahlungen_verlauf
         if str(eintrag.get("zeitstempel", "")).startswith(heute)
-        and eintrag.get("status", "bezahlt") == "bezahlt"
+        and (not nur_bezahlt or eintrag.get("status", "bezahlt") == "bezahlt")
     ]
+
+
+def aufgabe_bereits_bezahlt(aufgabe_id):
+    if not aufgabe_id:
+        return False
+    return any(
+        eintrag.get("aufgabe_id") == aufgabe_id
+        and eintrag.get("status", "bezahlt") == "bezahlt"
+        for eintrag in zahlungen_verlauf
+    )
 
 
 def berechne_zahlung(betrag, gebuehr_prozent=GEBUEHR_PROZENT):
@@ -100,19 +171,62 @@ def berechne_zahlung(betrag, gebuehr_prozent=GEBUEHR_PROZENT):
     return empfaenger_betrag, gebuehr
 
 
-def pruefe_tageslimit(betrag, limit=TAGESLIMIT):
-    heutige = zahlungen_heute()
+def agent_tageslimit(agent_name):
+    if agent_name in AGENTEN and "tageslimit" in AGENTEN[agent_name]:
+        return float(AGENTEN[agent_name]["tageslimit"])
+    return TAGESLIMIT
+
+
+def pruefe_tageslimit(betrag, limit=TAGESLIMIT, agent_name=None):
+    heutige = zahlungen_heute(nur_bezahlt=True)
+    if agent_name:
+        heutige = [e for e in heutige if e.get("von") == agent_name]
     gesamt_heute = sum(
-        eintrag.get("gesamtkosten", eintrag["auszahlung"] + eintrag["gebuehr"])
+        float(eintrag.get("gesamtkosten", float(eintrag["auszahlung"]) + float(eintrag["gebuehr"])))
         for eintrag in heutige
     )
     return round(gesamt_heute + betrag, 6) <= round(limit, 6)
 
 
+def pruefe_freigabe(betrag, von_agent, an_agent, aufgabe_id):
+    if von_agent == an_agent:
+        return False, "FEHLER: Agent kann sich nicht selbst bezahlen"
+    if betrag > MAX_EINZELZAHLUNG:
+        return False, f"FEHLER: Betrag überschreitet Einzel-Limit ({MAX_EINZELZAHLUNG:.4f} USDC)"
+    if aufgabe_bereits_bezahlt(aufgabe_id):
+        return False, f"FEHLER: Aufgabe '{aufgabe_id}' wurde bereits bezahlt"
+    return True, "OK"
+
+
+def logge_abgelehnte_zahlung(empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung, grund):
+    global zahlungs_zaehler
+    zahlungs_zaehler += 1
+    zahlungs_id = f"PAY-{zahlungs_zaehler:03d}"
+    eintrag = {
+        "id": zahlungs_id,
+        "zeitstempel": datetime.now().isoformat(timespec="seconds"),
+        "aufgabe_id": aufgabe_id,
+        "leistung": leistung,
+        "status": "abgelehnt",
+        "grund": grund,
+        "von": von_agent,
+        "an_agent": an_agent,
+        "an": str(empfaenger_adresse).strip(),
+        "gebuehr_an": gebuehren_ziel_adresse,
+        "auszahlung": 0.0,
+        "gebuehr": 0.0,
+        "gesamtkosten": round(max(0.0, float(betrag)), 6),
+        "modus": "ABGELEHNT",
+    }
+    zahlungen_verlauf.append(eintrag)
+    speichere_log()
+    return grund
+
+
 def status_bericht(schritt_betrag=TEST_BETRAG):
-    heutige = zahlungen_heute()
-    auszahlung_heute = sum(eintrag["auszahlung"] for eintrag in heutige)
-    gebuehr_heute = sum(eintrag["gebuehr"] for eintrag in heutige)
+    heutige = zahlungen_heute(nur_bezahlt=True)
+    auszahlung_heute = sum(float(eintrag["auszahlung"]) for eintrag in heutige)
+    gebuehr_heute = sum(float(eintrag["gebuehr"]) for eintrag in heutige)
     rest = max(0.0, round(TAGESLIMIT - (auszahlung_heute + gebuehr_heute), 6))
     moeglich = int(rest // schritt_betrag) if schritt_betrag > 0 else 0
     print(
@@ -129,8 +243,8 @@ def sende_base_sepolia_tx(ziel_adresse, betrag_eth):
     if not w3.is_connected():
         raise ConnectionError("Keine Verbindung zu Base Sepolia.")
 
-    sender = Web3.to_checksum_address(WALLET_ADDRESS)
-    ziel = Web3.to_checksum_address(ziel_adresse)
+    sender = str(Web3.to_checksum_address(WALLET_ADDRESS))
+    ziel = str(Web3.to_checksum_address(ziel_adresse))
     nonce = w3.eth.get_transaction_count(sender)
     tx = {
         "nonce": nonce,
@@ -142,7 +256,7 @@ def sende_base_sepolia_tx(ziel_adresse, betrag_eth):
     }
     signed_tx = w3.eth.account.sign_transaction(tx, private_key=PRIVATE_KEY)
     tx_hash = w3.eth.send_raw_transaction(signed_tx.raw_transaction)
-    return w3.to_hex(tx_hash)
+    return str(w3.to_hex(tx_hash))
 
 
 def verarbeite_agent_zahlung(
@@ -158,20 +272,38 @@ def verarbeite_agent_zahlung(
     global zahlungs_zaehler
 
     if not Web3.is_address(empfaenger_adresse):
-        return "FEHLER: Ungültige Empfänger-Adresse"
+        return logge_abgelehnte_zahlung(
+            empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung,
+            "FEHLER: Ungültige Empfänger-Adresse"
+        )
 
     if betrag <= 0:
-        return "FEHLER: Betrag muss größer als 0 sein"
+        return logge_abgelehnte_zahlung(
+            empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung,
+            "FEHLER: Betrag muss größer als 0 sein"
+        )
+
+    freigegeben, grund = pruefe_freigabe(betrag, von_agent, an_agent, aufgabe_id)
+    if not freigegeben:
+        return logge_abgelehnte_zahlung(
+            empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung, grund
+        )
 
     auszahlung, gebuehr = berechne_zahlung(betrag, gebuehr_prozent)
     gesamtkosten = round(auszahlung + gebuehr, 6)
 
-    if not pruefe_tageslimit(gesamtkosten):
-        return "FEHLER: Tageslimit überschritten"
+    limit_fuer_agent = agent_tageslimit(von_agent)
+    if not pruefe_tageslimit(gesamtkosten, limit=TAGESLIMIT) or not pruefe_tageslimit(
+        gesamtkosten, limit=limit_fuer_agent, agent_name=von_agent
+    ):
+        return logge_abgelehnte_zahlung(
+            empfaenger_adresse, betrag, von_agent, an_agent, aufgabe_id, leistung,
+            "FEHLER: Tageslimit überschritten"
+        )
 
     zahlungs_zaehler += 1
     zahlungs_id = f"PAY-{zahlungs_zaehler:03d}"
-    ziel = Web3.to_checksum_address(empfaenger_adresse.strip())
+    ziel = str(Web3.to_checksum_address(empfaenger_adresse.strip()))
 
     tx_status = "SIMULATION"
     if live_tx and LIVE_MODE:
@@ -183,9 +315,11 @@ def verarbeite_agent_zahlung(
         "aufgabe_id": aufgabe_id,
         "leistung": leistung,
         "status": "bezahlt",
+        "grund": "",
         "von": von_agent,
         "an_agent": an_agent,
         "an": ziel,
+        "gebuehr_an": gebuehren_ziel_adresse,
         "auszahlung": auszahlung,
         "gebuehr": gebuehr,
         "gesamtkosten": gesamtkosten,
@@ -205,7 +339,10 @@ def verarbeite_agent_zahlung(
 
 def beauftrage_agent(von_agent, an_agent, betrag, aufgabe_id, leistung):
     if an_agent not in AGENTEN:
-        return f"FEHLER: Unbekannter Agent '{an_agent}'"
+        return logge_abgelehnte_zahlung(
+            "", betrag, von_agent, an_agent, aufgabe_id, leistung,
+            f"FEHLER: Unbekannter Agent '{an_agent}'"
+        )
     ziel_adresse = AGENTEN[an_agent]["adresse"]
     return verarbeite_agent_zahlung(
         empfaenger_adresse=ziel_adresse,
@@ -218,14 +355,78 @@ def beauftrage_agent(von_agent, an_agent, betrag, aufgabe_id, leistung):
     )
 
 
+def auftrag_anlegen(aufgabe_id, leistungs_code, von_agent="Agent A", an_agent=None):
+    if leistungs_code not in PREISLISTE:
+        return f"FEHLER: Unbekannter Leistungscode '{leistungs_code}'"
+    paket = PREISLISTE[leistungs_code]
+    ziel_agent = an_agent or paket["standard_agent"]
+    auftrag = {
+        "aufgabe_id": aufgabe_id,
+        "erstellt_am": datetime.now().isoformat(timespec="seconds"),
+        "leistungs_code": leistungs_code,
+        "leistung": paket["titel"],
+        "betrag": float(paket["preis"]),
+        "von": von_agent,
+        "an_agent": ziel_agent,
+        "status": "offen",
+    }
+    auftraege_verlauf.append(auftrag)
+    speichere_auftraege()
+    return auftrag
+
+
+def auftrag_ausfuehren(aufgabe_id):
+    for auftrag in auftraege_verlauf:
+        if auftrag.get("aufgabe_id") == aufgabe_id:
+            if auftrag.get("status") == "bezahlt":
+                return f"FEHLER: Aufgabe '{aufgabe_id}' ist bereits erledigt"
+            ergebnis = beauftrage_agent(
+                von_agent=auftrag["von"],
+                an_agent=auftrag["an_agent"],
+                betrag=float(auftrag["betrag"]),
+                aufgabe_id=auftrag["aufgabe_id"],
+                leistung=auftrag["leistung"],
+            )
+            if str(ergebnis).startswith("FEHLER"):
+                auftrag["status"] = "fehlgeschlagen"
+            else:
+                auftrag["status"] = "bezahlt"
+            speichere_auftraege()
+            return ergebnis
+    return f"FEHLER: Aufgabe '{aufgabe_id}' nicht gefunden"
+
+
+def agenten_report():
+    bezahlte = bezahlte_zahlungen()
+    print("\n=== Agenten-Leistungsreport ===")
+    for agent_name, daten in AGENTEN.items():
+        auftraege_count = sum(1 for e in bezahlte if e.get("an_agent") == agent_name)
+        einnahmen = sum(float(e["auszahlung"]) for e in bezahlte if e.get("an_agent") == agent_name)
+        ausgaben = sum(
+            float(e.get("gesamtkosten", float(e["auszahlung"]) + float(e["gebuehr"])))
+            for e in bezahlte if e.get("von") == agent_name
+        )
+        print(
+            f"  - {agent_name} ({daten['rolle']}): {auftraege_count} Aufträge erledigt | "
+            f"Einnahmen: {einnahmen:.4f} USDC | Ausgaben: {ausgaben:.4f} USDC"
+        )
+    print("===============================\n")
+
+
 def umsatz_uebersicht():
-    bezahlte = [e for e in zahlungen_verlauf if e.get("status", "bezahlt") == "bezahlt"]
-    brutto_gesamt = sum(e.get("gesamtkosten", e["auszahlung"] + e["gebuehr"]) for e in bezahlte)
-    auszahlung_gesamt = sum(e["auszahlung"] for e in bezahlte)
-    gebuehren_gesamt = sum(e["gebuehr"] for e in bezahlte)
+    bezahlte = bezahlte_zahlungen()
+    abgelehnte_heute = [
+        e for e in zahlungen_verlauf
+        if str(e.get("zeitstempel", "")).startswith(heutiges_datum())
+        and e.get("status") == "abgelehnt"
+    ]
+    brutto_gesamt = sum(float(e.get("gesamtkosten", float(e["auszahlung"]) + float(e["gebuehr"]))) for e in bezahlte)
+    auszahlung_gesamt = sum(float(e["auszahlung"]) for e in bezahlte)
+    gebuehren_gesamt = sum(float(e["gebuehr"]) for e in bezahlte)
 
     print("\n=== AgentPay Abrechnungsübersicht ===")
     print(f"Bezahlte Aufträge gesamt: {len(bezahlte)}")
+    print(f"Abgelehnte Versuche heute: {len(abgelehnte_heute)}")
     print(f"Brutto-Volumen gesamt:    {brutto_gesamt:.4f} USDC")
     print(f"Netto-Auszahlungen:       {auszahlung_gesamt:.4f} USDC")
     print(f"Plattform-Gebühren (sum): {gebuehren_gesamt:.4f} USDC")
@@ -233,7 +434,7 @@ def umsatz_uebersicht():
     pro_agent = {}
     for e in bezahlte:
         empf = e.get("an_agent", "Unbekannt")
-        pro_agent[empf] = round(pro_agent.get(empf, 0.0) + e["auszahlung"], 6)
+        pro_agent[empf] = round(pro_agent.get(empf, 0.0) + float(e["auszahlung"]), 6)
 
     if pro_agent:
         print("Auszahlungen je Agent:")
@@ -243,21 +444,44 @@ def umsatz_uebersicht():
     print("====================================\n")
 
 
+def tagesabschluss():
+    heutige_bezahlt = zahlungen_heute(nur_bezahlt=True)
+    heutige_abgelehnt = zahlungen_heute(nur_bezahlt=False)
+    nur_abgelehnt = [e for e in heutige_abgelehnt if e.get("status") == "abgelehnt"]
+    brutto_heute = sum(float(e.get("gesamtkosten", float(e["auszahlung"]) + float(e["gebuehr"]))) for e in heutige_bezahlt)
+    gebuehr_heute = sum(float(e["gebuehr"]) for e in heutige_bezahlt)
+    restbudget = max(0.0, round(TAGESLIMIT - brutto_heute, 6))
+    export_pfad = exportiere_csv()
+    print(
+        f"Tagesabschluss ({heutiges_datum()}): {len(heutige_bezahlt)} bezahlt, "
+        f"{len(nur_abgelehnt)} abgelehnt | Brutto heute: {brutto_heute:.4f} USDC | "
+        f"Gebühren heute: {gebuehr_heute:.4f} USDC | Restbudget: {restbudget:.4f} USDC | "
+        f"CSV: {export_pfad}"
+    )
+
+
 def run_tests():
     print("Starte geschäftsnahen Agenten-Workflow...")
     time.sleep(0.5)
 
-    print("Schritt 1:", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse"))
-    print("Schritt 2:", beauftrage_agent("Agent B", "Agent C", TEST_BETRAG, "TASK-102", "Qualitätscheck & Zusammenfassung"))
+    auftrag_anlegen("TASK-201", "MARKTDATEN_ANALYSE", von_agent="Agent A")
+    auftrag_anlegen("TASK-202", "QUALITAETS_CHECK", von_agent="Agent B")
+    print("Pipeline 1:", auftrag_ausfuehren("TASK-201"))
+    print("Pipeline 2:", auftrag_ausfuehren("TASK-202"))
+    print("Doppel-Test (gleiche Aufgabe):", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse"))
+    print("Regel-Test (Selbstzahlung):", beauftrage_agent("Agent A", "Agent A", TEST_BETRAG, "TASK-103", "Selbsttest"))
+    print("Regel-Test (Einzel-Limit):", beauftrage_agent("Agent A", "Agent B", MAX_EINZELZAHLUNG + 1.0, "TASK-104", "Großauftrag"))
     print("Fehler-Test (ungültige Adresse):", verarbeite_agent_zahlung("0x123", TEST_BETRAG))
     print("Fehler-Test (Betrag 0):", verarbeite_agent_zahlung(AGENTEN["Agent B"]["adresse"], 0))
     print("Fehler-Test (zu hoch):", verarbeite_agent_zahlung(AGENTEN["Agent B"]["adresse"], 5.0))
 
     umsatz_uebersicht()
+    agenten_report()
+    tagesabschluss()
 
-    heutige = zahlungen_heute()
-    gesamt_auszahlung_heute = sum(eintrag["auszahlung"] for eintrag in heutige)
-    gesamt_gebuehr_heute = sum(eintrag["gebuehr"] for eintrag in heutige)
+    heutige = zahlungen_heute(nur_bezahlt=True)
+    gesamt_auszahlung_heute = sum(float(eintrag["auszahlung"]) for eintrag in heutige)
+    gesamt_gebuehr_heute = sum(float(eintrag["gebuehr"]) for eintrag in heutige)
     restbudget = max(0.0, round(TAGESLIMIT - (gesamt_auszahlung_heute + gesamt_gebuehr_heute), 6))
     print(f"Restbudget heute: {restbudget:.4f} USDC")
 

@@ -1,0 +1,22 @@
+[
+  {
+    "aufgabe_id": "TASK-201",
+    "erstellt_am": "2026-12-11T23:20:38",
+    "leistungs_code": "MARKTDATEN_ANALYSE",
+    "leistung": "Marktdaten-Analyse",
+    "betrag": 0.05,
+    "von": "Agent A",
+    "an_agent": "Agent B",
+    "status": "bezahlt"
+  },
+  {
+    "aufgabe_id": "TASK-202",
+    "erstellt_am": "2026-12-11T23:20:38",
+    "leistungs_code": "QUALITAETS_CHECK",
+    "leistung": "Qualitätscheck & Report",
+    "betrag": 0.05,
+    "von": "Agent B",
+    "an_agent": "Agent C",
+    "status": "bezahlt"
+  }
+]
