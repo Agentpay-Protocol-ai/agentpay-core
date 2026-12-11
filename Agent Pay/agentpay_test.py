@@ -224,6 +224,16 @@ def export_uebersicht():
     print("===================================\n")
 
 
+def csv_integritaet_check():
+    dateien = [csv_datei, auftraege_csv_datei]
+    fehler = 0
+    for pfad in dateien:
+        if not os.path.exists(pfad) or os.path.getsize(pfad) == 0:
+            fehler += 1
+    print(f"CSV-Integritäts-Check: {len(dateien) - fehler}/{len(dateien)} CSV-Dateien gültig")
+    return fehler == 0
+
+
 def reset_log():
     global zahlungen_verlauf, zahlungs_zaehler, auftraege_verlauf
     log_snapshot()
@@ -316,6 +326,17 @@ def zahlungen_suchen_report(kunde_id=None, aufgabe_id=None, agent=None, status=N
     return treffer
 
 
+def letzte_zahlungen_report(anzahl=5):
+    auswahl = zahlungen_verlauf[-max(1, int(anzahl)):]
+    print(f"\n=== Letzte {len(auswahl)} Zahlungen ===")
+    for e in auswahl:
+        print(
+            f"  - {e.get('id')} | {e.get('status')} | {e.get('kunde_id')} | "
+            f"{e.get('von')} -> {e.get('an_agent')} | {e.get('gesamtkosten')} USDC"
+        )
+    print("===============================\n")
+
+
 def beleg_details(suchbegriff):
     treffer = suche_zahlungen(beleg_id=suchbegriff) or suche_zahlungen(zahlungs_id=suchbegriff)
     if not treffer:
@@ -331,6 +352,10 @@ def beleg_details(suchbegriff):
         print(f"  {schluessel}: {e.get(schluessel, '')}")
     print("=====================\n")
     return e
+
+
+def auftrag_existiert(aufgabe_id):
+    return any(a.get("aufgabe_id") == aufgabe_id for a in auftraege_verlauf)
 
 
 def suche_auftraege(kunde_id=None, status=None, agent=None):
@@ -356,6 +381,38 @@ def auftraege_suchen_report(kunde_id=None, status=None, agent=None):
         )
     print("==========================================\n")
     return treffer
+
+
+def letzte_auftraege_report(anzahl=5):
+    auswahl = auftraege_verlauf[-max(1, int(anzahl)):]
+    print(f"\n=== Letzte {len(auswahl)} Aufträge ===")
+    for a in auswahl:
+        print(
+            f"  - {a.get('aufgabe_id')} | {a.get('status')} | {a.get('kunde_id')} | "
+            f"{a.get('von')} -> {a.get('an_agent')} | {a.get('betrag')} USDC"
+        )
+    print("===============================\n")
+
+
+def kunde_anlegen(kunde_id, name, tarif_faktor=1.0):
+    KUNDEN[kunde_id] = {"name": name, "tarif_faktor": float(tarif_faktor)}
+    return f"Kunde '{kunde_id}' ({name}, Faktor {float(tarif_faktor):.2f}) gespeichert."
+
+
+def kunde_tarif_setzen(kunde_id, tarif_faktor):
+    if kunde_id not in KUNDEN:
+        return f"FEHLER: Kunde '{kunde_id}' nicht gefunden"
+    KUNDEN[kunde_id]["tarif_faktor"] = float(tarif_faktor)
+    return f"Tarif-Faktor für '{kunde_id}' auf {float(tarif_faktor):.2f} gesetzt."
+
+
+def leistung_anlegen(code, titel, preis, standard_agent="Agent B"):
+    if standard_agent not in AGENTEN:
+        return f"FEHLER: Unbekannter Agent '{standard_agent}'"
+    if float(preis) <= 0:
+        return "FEHLER: Preis muss größer als 0 sein"
+    PREISLISTE[code] = {"titel": titel, "preis": float(preis), "standard_agent": standard_agent}
+    return f"Leistung '{code}' ({titel}, {float(preis):.4f} USDC -> {standard_agent}) angelegt."
 
 
 def konfig_check():
@@ -511,6 +568,15 @@ def status_bericht(schritt_betrag=TEST_BETRAG):
     print(
         f"--- Status ({heutiges_datum()}): {len(heutige)} bezahlte Aufträge heute | "
         f"Rest: {rest:.4f} USDC | Noch {moeglich}x {schritt_betrag:.2f} USDC möglich ---"
+    )
+
+
+def kurz_status():
+    bezahlte = bezahlte_zahlungen()
+    brutto = sum(float(e.get("gesamtkosten", 0.0)) for e in bezahlte)
+    print(
+        f"Kurz-Status: {len(auftraege_verlauf)} Aufträge | {len(bezahlte)} bezahlt | "
+        f"Brutto gesamt: {brutto:.4f} USDC | Modus: {'LIVE' if LIVE_MODE else 'SIM'}"
     )
 
 
@@ -683,6 +749,8 @@ def beauftrage_agent(von_agent, an_agent, betrag, aufgabe_id, leistung, kunde_id
 
 
 def auftrag_anlegen(aufgabe_id, leistungs_code, von_agent="Agent A", an_agent=None, kunde_id="KUNDE-01"):
+    if auftrag_existiert(aufgabe_id):
+        return f"FEHLER: Auftrag '{aufgabe_id}' existiert bereits"
     if leistungs_code not in PREISLISTE:
         return f"FEHLER: Unbekannter Leistungscode '{leistungs_code}'"
     paket = PREISLISTE[leistungs_code]
@@ -748,6 +816,31 @@ def auftrag_ausfuehren(aufgabe_id, live_tx=False, betrag_eth_live=0.0):
 
 def auftrag_stornieren(aufgabe_id):
     return auftrag_status_setzen(aufgabe_id, "storniert")
+
+
+def agent_limit_report():
+    heutige = zahlungen_heute(nur_bezahlt=True)
+    print("\n=== Agenten-Tageslimit heute ===")
+    for agent_name in AGENTEN:
+        limit = agent_tageslimit(agent_name)
+        genutzt = sum(
+            float(e.get("gesamtkosten", 0.0))
+            for e in heutige if e.get("von") == agent_name
+        )
+        frei = max(0.0, round(limit - genutzt, 6))
+        print(f"  - {agent_name}: genutzt {genutzt:.4f} / {limit:.4f} USDC | frei {frei:.4f} USDC")
+    print("================================\n")
+
+
+def storno_report():
+    stornierte = [e for e in zahlungen_verlauf if e.get("status") == "storniert"]
+    abgelehnte = [e for e in zahlungen_verlauf if e.get("status") == "abgelehnt"]
+    print(f"\n=== Storno & Ablehnungen ({len(stornierte)} storniert | {len(abgelehnte)} abgelehnt) ===")
+    for e in stornierte[-5:]:
+        print(f"  - [STORNO] {e.get('id')} | {e.get('aufgabe_id')} | {e.get('grund')}")
+    for e in abgelehnte[-5:]:
+        print(f"  - [ABGELEHNT] {e.get('id')} | {e.get('aufgabe_id')} | {e.get('grund')}")
+    print("=========================================================================\n")
 
 
 def leistungs_report():
@@ -979,10 +1072,12 @@ def betriebs_report():
     system_status()
     konfig_check()
     log_integritaet_check()
+    csv_integritaet_check()
     live_bereitschaft_check()
     umsatz_uebersicht()
     agenten_report()
     agent_abrechnung()
+    agent_limit_report()
     kunden_report()
     for kid in KUNDEN:
         kunden_rechnung(kid)
@@ -992,6 +1087,9 @@ def betriebs_report():
     wochen_report()
     monats_report()
     offene_auftraege_report()
+    storno_report()
+    letzte_auftraege_report()
+    letzte_zahlungen_report()
     auswertungs_dashboard()
     export_uebersicht()
     tagesabschluss()
@@ -1007,17 +1105,17 @@ def run_tests(live_test=False, betrag_eth_live=0.0):
         f"(geschätzte Kosten: {check['geschaetzte_kosten_eth']:.8f} ETH)"
     )
 
-    auftrag_anlegen("TASK-1601", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
-    auftrag_anlegen("TASK-1602", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
-    auftrag_anlegen("TASK-1603", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01")
-    print("Storno-Test Auftrag:", auftrag_stornieren("TASK-1603"))
-    print("Pipeline 1:", auftrag_ausfuehren("TASK-1601", live_tx=live_test, betrag_eth_live=betrag_eth_live))
-    print("Pipeline 2:", auftrag_ausfuehren("TASK-1602"))
+    auftrag_anlegen("TASK-1701", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
+    auftrag_anlegen("TASK-1702", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
+    auftrag_anlegen("TASK-1703", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01")
+    print("Storno-Test Auftrag:", auftrag_stornieren("TASK-1703"))
+    print("Pipeline 1:", auftrag_ausfuehren("TASK-1701", live_tx=live_test, betrag_eth_live=betrag_eth_live))
+    print("Pipeline 2:", auftrag_ausfuehren("TASK-1702"))
     if zahlungen_verlauf:
         letzte_id = zahlungen_verlauf[-1].get("id")
         if letzte_id and zahlungen_verlauf[-1].get("status") == "bezahlt":
             print("Storno-Test Zahlung:", zahlung_stornieren(letzte_id, "Test-Storno"))
-    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-1603"))
+    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-1703"))
     print("Doppel-Test (gleiche Aufgabe):", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse"))
     print("Regel-Test (Selbstzahlung):", beauftrage_agent("Agent A", "Agent A", TEST_BETRAG, "TASK-103", "Selbsttest"))
     print("Regel-Test (Einzel-Limit):", beauftrage_agent("Agent A", "Agent B", MAX_EINZELZAHLUNG + 1.0, "TASK-104", "Großauftrag"))
@@ -1048,11 +1146,15 @@ def run_tests(live_test=False, betrag_eth_live=0.0):
 def parse_cli_args(argv):
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--test", action="store_true")
+    parser.add_argument("--kurz", action="store_true")
     parser.add_argument("--export", action="store_true")
     parser.add_argument("--live-tx", action="store_true")
     parser.add_argument("--eth", type=float, default=0.0)
     parser.add_argument("--auftrag", nargs=2, metavar=("AUFGABE_ID", "LEISTUNGS_CODE"))
     parser.add_argument("--kunde", default="KUNDE-01")
+    parser.add_argument("--kunde-neu", nargs=2, metavar=("KUNDE_ID", "NAME"))
+    parser.add_argument("--tarif", nargs=2, metavar=("KUNDE_ID", "FAKTOR"))
+    parser.add_argument("--leistung-neu", nargs=3, metavar=("CODE", "TITEL", "PREIS"))
     parser.add_argument("--von", default="Agent A")
     parser.add_argument("--an", default=None)
     parser.add_argument("--ausfuehren", metavar="AUFGABE_ID")
@@ -1072,6 +1174,12 @@ def parse_cli_args(argv):
 
 if __name__ == "__main__":
     cli_args = parse_cli_args(sys.argv[1:])
+    if cli_args.kunde_neu:
+        print(kunde_anlegen(cli_args.kunde_neu[0], cli_args.kunde_neu[1]))
+    if cli_args.tarif:
+        print(kunde_tarif_setzen(cli_args.tarif[0], float(cli_args.tarif[1])))
+    if cli_args.leistung_neu:
+        print(leistung_anlegen(cli_args.leistung_neu[0], cli_args.leistung_neu[1], float(cli_args.leistung_neu[2]), standard_agent=cli_args.an or "Agent B"))
     if cli_args.auftrag:
         print(auftrag_anlegen(cli_args.auftrag[0], cli_args.auftrag[1], von_agent=cli_args.von, an_agent=cli_args.an, kunde_id=cli_args.kunde))
     if cli_args.auftrag_status:
@@ -1092,10 +1200,16 @@ if __name__ == "__main__":
         auftraege_suchen_report(kunde_id=cli_args.kunde if cli_args.kunde != "KUNDE-01" or cli_args.status or cli_args.agent else None, status=cli_args.status, agent=cli_args.agent)
     if cli_args.export:
         print("Export-Paket erstellt:", exportiere_paket())
+    if cli_args.kurz:
+        kurz_status()
 
     if cli_args.test or RUN_TESTS_DEFAULT:
         run_tests(live_test=cli_args.live_tx, betrag_eth_live=cli_args.eth)
     elif not any([
+        cli_args.kurz,
+        cli_args.kunde_neu,
+        cli_args.tarif,
+        cli_args.leistung_neu,
         cli_args.auftrag,
         cli_args.auftrag_status,
         cli_args.ausfuehren,
