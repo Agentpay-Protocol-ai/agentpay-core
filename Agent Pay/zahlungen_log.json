@@ -13,5 +13,72 @@
     "auszahlung": 0.0495,
     "gebuehr": 0.0005,
     "gesamtkosten": 0.05
+  },
+  {
+    "id": "PAY-003",
+    "zeitstempel": "2026-12-11T23:10:08",
+    "von": "Agent A",
+    "an_agent": "Agent B",
+    "an": "0x7E919307b19b58058f5b77904fcB85e9709f904f",
+    "auszahlung": 0.0495,
+    "gebuehr": 0.0005,
+    "gesamtkosten": 0.05,
+    "modus": "SIMULATION"
+  },
+  {
+    "id": "PAY-004",
+    "zeitstempel": "2026-12-11T23:14:02",
+    "aufgabe_id": "TASK-101",
+    "leistung": "Marktdaten-Analyse",
+    "status": "bezahlt",
+    "von": "Agent A",
+    "an_agent": "Agent B",
+    "an": "0x7E919307b19b58058f5b77904fcB85e9709f904f",
+    "auszahlung": 0.0495,
+    "gebuehr": 0.0005,
+    "gesamtkosten": 0.05,
+    "modus": "SIMULATION"
+  },
+  {
+    "id": "PAY-005",
+    "zeitstempel": "2026-12-11T23:14:02",
+    "aufgabe_id": "TASK-102",
+    "leistung": "Qualitätscheck & Zusammenfassung",
+    "status": "bezahlt",
+    "von": "Agent B",
+    "an_agent": "Agent C",
+    "an": "0x7E919307b19b58058f5b77904fcB85e9709f904f",
+    "auszahlung": 0.0495,
+    "gebuehr": 0.0005,
+    "gesamtkosten": 0.05,
+    "modus": "SIMULATION"
+  },
+  {
+    "id": "PAY-006",
+    "zeitstempel": "2026-12-11T23:14:19",
+    "aufgabe_id": "TASK-101",
+    "leistung": "Marktdaten-Analyse",
+    "status": "bezahlt",
+    "von": "Agent A",
+    "an_agent": "Agent B",
+    "an": "0x7E919307b19b58058f5b77904fcB85e9709f904f",
+    "auszahlung": 0.0495,
+    "gebuehr": 0.0005,
+    "gesamtkosten": 0.05,
+    "modus": "SIMULATION"
+  },
+  {
+    "id": "PAY-007",
+    "zeitstempel": "2026-12-11T23:14:19",
+    "aufgabe_id": "TASK-102",
+    "leistung": "Qualitätscheck & Zusammenfassung",
+    "status": "bezahlt",
+    "von": "Agent B",
+    "an_agent": "Agent C",
+    "an": "0x7E919307b19b58058f5b77904fcB85e9709f904f",
+    "auszahlung": 0.0495,
+    "gebuehr": 0.0005,
+    "gesamtkosten": 0.05,
+    "modus": "SIMULATION"
   }
 ]
