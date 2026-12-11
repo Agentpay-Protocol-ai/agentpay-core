@@ -213,6 +213,17 @@ def exportiere_paket():
     return paket_dir
 
 
+def export_uebersicht():
+    pakete = sorted(os.listdir(export_ordner)) if os.path.isdir(export_ordner) else []
+    belege = sorted(os.listdir(belege_ordner)) if os.path.isdir(belege_ordner) else []
+    snaps = sorted(os.listdir(backup_ordner)) if os.path.isdir(backup_ordner) else []
+    print("\n=== Export- & Archiv-Übersicht ===")
+    print(f"Export-Pakete ({len(pakete)}): {pakete[-3:] if pakete else '[]'}")
+    print(f"Beleg-Dateien ({len(belege)}): {belege[-4:] if belege else '[]'}")
+    print(f"Snapshots     ({len(snaps)}): {snaps[-3:] if snaps else '[]'}")
+    print("===================================\n")
+
+
 def reset_log():
     global zahlungen_verlauf, zahlungs_zaehler, auftraege_verlauf
     log_snapshot()
@@ -293,6 +304,18 @@ def suche_zahlungen(kunde_id=None, aufgabe_id=None, agent=None, status=None, bel
     return treffer
 
 
+def zahlungen_suchen_report(kunde_id=None, aufgabe_id=None, agent=None, status=None):
+    treffer = suche_zahlungen(kunde_id=kunde_id, aufgabe_id=aufgabe_id, agent=agent, status=status)
+    print(f"\n=== Zahlungs-Suche ({len(treffer)} Treffer) ===")
+    for e in treffer[-10:]:
+        print(
+            f"  - {e.get('id')} | {e.get('zeitstempel')} | {e.get('kunde_id')} | "
+            f"{e.get('status')} | {e.get('von')} -> {e.get('an_agent')} | {e.get('gesamtkosten')} USDC"
+        )
+    print("==========================================\n")
+    return treffer
+
+
 def beleg_details(suchbegriff):
     treffer = suche_zahlungen(beleg_id=suchbegriff) or suche_zahlungen(zahlungs_id=suchbegriff)
     if not treffer:
@@ -300,7 +323,11 @@ def beleg_details(suchbegriff):
         return None
     e = treffer[-1]
     print("\n=== Beleg-Details ===")
-    for schluessel in ["id", "beleg_id", "zeitstempel", "kunde_id", "aufgabe_id", "leistung", "status", "grund", "von", "an_agent", "an", "auszahlung", "gebuehr", "gesamtkosten", "modus", "tx_hash"]:
+    for schluessel in [
+        "id", "beleg_id", "zeitstempel", "kunde_id", "aufgabe_id", "leistung",
+        "status", "grund", "von", "an_agent", "an", "auszahlung", "gebuehr",
+        "gesamtkosten", "modus", "tx_hash",
+    ]:
         print(f"  {schluessel}: {e.get(schluessel, '')}")
     print("=====================\n")
     return e
@@ -316,6 +343,18 @@ def suche_auftraege(kunde_id=None, status=None, agent=None):
         if agent and a.get("von") != agent and a.get("an_agent") != agent:
             continue
         treffer.append(a)
+    return treffer
+
+
+def auftraege_suchen_report(kunde_id=None, status=None, agent=None):
+    treffer = suche_auftraege(kunde_id=kunde_id, status=status, agent=agent)
+    print(f"\n=== Auftrags-Suche ({len(treffer)} Treffer) ===")
+    for a in treffer[-10:]:
+        print(
+            f"  - {a.get('aufgabe_id')} | {a.get('kunde_id')} | {a.get('status')} | "
+            f"{a.get('von')} -> {a.get('an_agent')} | {a.get('leistung')} ({a.get('betrag')} USDC)"
+        )
+    print("==========================================\n")
     return treffer
 
 
@@ -666,6 +705,21 @@ def auftrag_anlegen(aufgabe_id, leistungs_code, von_agent="Agent A", an_agent=No
     return auftrag
 
 
+def auftrag_status_setzen(aufgabe_id, neuer_status):
+    erlaubt = {"offen", "storniert", "fehlgeschlagen"}
+    if neuer_status not in erlaubt:
+        return f"FEHLER: Status '{neuer_status}' nicht erlaubt"
+    for auftrag in auftraege_verlauf:
+        if auftrag.get("aufgabe_id") == aufgabe_id:
+            if auftrag.get("status") == "bezahlt":
+                return f"FEHLER: Bezahlter Auftrag '{aufgabe_id}' kann nicht geändert werden"
+            auftrag["status"] = neuer_status
+            speichere_auftraege()
+            exportiere_auftraege_csv()
+            return f"Auftrag '{aufgabe_id}' steht nun auf '{neuer_status}'."
+    return f"FEHLER: Aufgabe '{aufgabe_id}' nicht gefunden"
+
+
 def auftrag_ausfuehren(aufgabe_id, live_tx=False, betrag_eth_live=0.0):
     for auftrag in auftraege_verlauf:
         if auftrag.get("aufgabe_id") == aufgabe_id:
@@ -693,14 +747,18 @@ def auftrag_ausfuehren(aufgabe_id, live_tx=False, betrag_eth_live=0.0):
 
 
 def auftrag_stornieren(aufgabe_id):
-    for auftrag in auftraege_verlauf:
-        if auftrag.get("aufgabe_id") == aufgabe_id:
-            if auftrag.get("status") == "bezahlt":
-                return f"FEHLER: Bezahle Aufgabe '{aufgabe_id}' kann nicht storniert werden"
-            auftrag["status"] = "storniert"
-            speichere_auftraege()
-            return f"Auftrag '{aufgabe_id}' wurde storniert."
-    return f"FEHLER: Aufgabe '{aufgabe_id}' nicht gefunden"
+    return auftrag_status_setzen(aufgabe_id, "storniert")
+
+
+def leistungs_report():
+    bezahlte = bezahlte_zahlungen()
+    print("\n=== Leistungs-Report (bezahlt) ===")
+    for _, paket in PREISLISTE.items():
+        titel = paket["titel"]
+        treffer = [e for e in bezahlte if e.get("leistung") == titel]
+        brutto = sum(float(e.get("gesamtkosten", float(e["auszahlung"]) + float(e["gebuehr"]))) for e in treffer)
+        print(f"  - {titel}: {len(treffer)}x bezahlt | Brutto: {brutto:.4f} USDC")
+    print("==================================\n")
 
 
 def zeitraum_report(von_datum, bis_datum):
@@ -762,6 +820,19 @@ def offene_auftraege_report():
             f"{a.get('von')} -> {a.get('an_agent')} | {a.get('betrag')} USDC"
         )
     print("=============================================\n")
+
+
+def agent_abrechnung():
+    bezahlte = bezahlte_zahlungen()
+    print("\n=== Agenten-Abrechnung (Saldo) ===")
+    for agent_name in AGENTEN:
+        einnahmen = sum(float(e.get("auszahlung", 0.0)) for e in bezahlte if e.get("an_agent") == agent_name)
+        ausgaben = sum(float(e.get("gesamtkosten", 0.0)) for e in bezahlte if e.get("von") == agent_name)
+        saldo = round(einnahmen - ausgaben, 6)
+        print(
+            f"  - {agent_name}: Einnahmen {einnahmen:.4f} | Ausgaben {ausgaben:.4f} | Saldo {saldo:+.4f} USDC"
+        )
+    print("==================================\n")
 
 
 def agenten_report():
@@ -911,15 +982,18 @@ def betriebs_report():
     live_bereitschaft_check()
     umsatz_uebersicht()
     agenten_report()
+    agent_abrechnung()
     kunden_report()
     for kid in KUNDEN:
         kunden_rechnung(kid)
     preisliste_report()
+    leistungs_report()
     gewinn_report()
     wochen_report()
     monats_report()
     offene_auftraege_report()
     auswertungs_dashboard()
+    export_uebersicht()
     tagesabschluss()
 
 
@@ -933,17 +1007,17 @@ def run_tests(live_test=False, betrag_eth_live=0.0):
         f"(geschätzte Kosten: {check['geschaetzte_kosten_eth']:.8f} ETH)"
     )
 
-    auftrag_anlegen("TASK-1401", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
-    auftrag_anlegen("TASK-1402", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
-    auftrag_anlegen("TASK-1403", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01")
-    print("Storno-Test Auftrag:", auftrag_stornieren("TASK-1403"))
-    print("Pipeline 1:", auftrag_ausfuehren("TASK-1401", live_tx=live_test, betrag_eth_live=betrag_eth_live))
-    print("Pipeline 2:", auftrag_ausfuehren("TASK-1402"))
+    auftrag_anlegen("TASK-1601", "MARKTDATEN_ANALYSE", von_agent="Agent A", kunde_id="KUNDE-01")
+    auftrag_anlegen("TASK-1602", "QUALITAETS_CHECK", von_agent="Agent B", kunde_id="KUNDE-02")
+    auftrag_anlegen("TASK-1603", "SONDER_AUSWERTUNG", von_agent="Agent A", kunde_id="KUNDE-01")
+    print("Storno-Test Auftrag:", auftrag_stornieren("TASK-1603"))
+    print("Pipeline 1:", auftrag_ausfuehren("TASK-1601", live_tx=live_test, betrag_eth_live=betrag_eth_live))
+    print("Pipeline 2:", auftrag_ausfuehren("TASK-1602"))
     if zahlungen_verlauf:
         letzte_id = zahlungen_verlauf[-1].get("id")
         if letzte_id and zahlungen_verlauf[-1].get("status") == "bezahlt":
             print("Storno-Test Zahlung:", zahlung_stornieren(letzte_id, "Test-Storno"))
-    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-1403"))
+    print("Pipeline 3 (storniert):", auftrag_ausfuehren("TASK-1603"))
     print("Doppel-Test (gleiche Aufgabe):", beauftrage_agent("Agent A", "Agent B", TEST_BETRAG, "TASK-101", "Marktdaten-Analyse"))
     print("Regel-Test (Selbstzahlung):", beauftrage_agent("Agent A", "Agent A", TEST_BETRAG, "TASK-103", "Selbsttest"))
     print("Regel-Test (Einzel-Limit):", beauftrage_agent("Agent A", "Agent B", MAX_EINZELZAHLUNG + 1.0, "TASK-104", "Großauftrag"))
@@ -983,10 +1057,15 @@ def parse_cli_args(argv):
     parser.add_argument("--an", default=None)
     parser.add_argument("--ausfuehren", metavar="AUFGABE_ID")
     parser.add_argument("--storno", metavar="AUFGABE_ID")
+    parser.add_argument("--auftrag-status", nargs=2, metavar=("AUFGABE_ID", "STATUS"))
     parser.add_argument("--beleg", metavar="KUNDE_ID")
     parser.add_argument("--beleg-id", metavar="ID_ODER_BELEG")
     parser.add_argument("--von-datum", metavar="YYYY-MM-DD")
     parser.add_argument("--bis-datum", metavar="YYYY-MM-DD")
+    parser.add_argument("--suche-zahlung", action="store_true")
+    parser.add_argument("--suche-auftrag", action="store_true")
+    parser.add_argument("--status", default=None)
+    parser.add_argument("--agent", default=None)
     args, _ = parser.parse_known_args(argv)
     return args
 
@@ -995,6 +1074,8 @@ if __name__ == "__main__":
     cli_args = parse_cli_args(sys.argv[1:])
     if cli_args.auftrag:
         print(auftrag_anlegen(cli_args.auftrag[0], cli_args.auftrag[1], von_agent=cli_args.von, an_agent=cli_args.an, kunde_id=cli_args.kunde))
+    if cli_args.auftrag_status:
+        print(auftrag_status_setzen(cli_args.auftrag_status[0], cli_args.auftrag_status[1]))
     if cli_args.storno:
         print(auftrag_stornieren(cli_args.storno))
     if cli_args.ausfuehren:
@@ -1005,6 +1086,10 @@ if __name__ == "__main__":
         beleg_details(cli_args.beleg_id)
     if cli_args.von_datum and cli_args.bis_datum:
         zeitraum_report(cli_args.von_datum, cli_args.bis_datum)
+    if cli_args.suche_zahlung:
+        zahlungen_suchen_report(kunde_id=cli_args.kunde if cli_args.kunde != "KUNDE-01" or cli_args.status or cli_args.agent else None, status=cli_args.status, agent=cli_args.agent)
+    if cli_args.suche_auftrag:
+        auftraege_suchen_report(kunde_id=cli_args.kunde if cli_args.kunde != "KUNDE-01" or cli_args.status or cli_args.agent else None, status=cli_args.status, agent=cli_args.agent)
     if cli_args.export:
         print("Export-Paket erstellt:", exportiere_paket())
 
@@ -1012,11 +1097,14 @@ if __name__ == "__main__":
         run_tests(live_test=cli_args.live_tx, betrag_eth_live=cli_args.eth)
     elif not any([
         cli_args.auftrag,
+        cli_args.auftrag_status,
         cli_args.ausfuehren,
         cli_args.storno,
         cli_args.beleg,
         cli_args.beleg_id,
         cli_args.von_datum and cli_args.bis_datum,
+        cli_args.suche_zahlung,
+        cli_args.suche_auftrag,
         cli_args.export,
     ]):
         betriebs_report()
