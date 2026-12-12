@@ -3200,5 +3200,25 @@
     "gebuehr": 0.0006,
     "gesamtkosten": 0.06,
     "modus": "SIMULATION"
+  },
+  {
+    "id": "PAY-180",
+    "beleg_id": "BLG-20261212-180",
+    "tx_hash": "",
+    "zeitstempel": "2026-12-12T22:26:57",
+    "kunde_id": "KUNDE-02",
+    "aufgabe_id": "TASK-0045",
+    "leistung": "Marktdaten-Analyse",
+    "status": "bezahlt",
+    "ist_testlauf": false,
+    "grund": "",
+    "von": "Agent A",
+    "an_agent": "Agent B",
+    "an": "0x7E919307b19b58058f5b77904fcB85e9709f904f",
+    "gebuehr_an": "0x7E919307b19b58058f5b77904fcB85e9709f904f",
+    "auszahlung": 0.0495,
+    "gebuehr": 0.0005,
+    "gesamtkosten": 0.05,
+    "modus": "SIMULATION"
   }
 ]

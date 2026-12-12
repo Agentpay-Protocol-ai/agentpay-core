@@ -662,5 +662,17 @@
     "an_agent": "Agent B",
     "status": "bezahlt",
     "ist_testlauf": false
+  },
+  {
+    "aufgabe_id": "TASK-0045",
+    "kunde_id": "KUNDE-02",
+    "erstellt_am": "2026-12-12T22:26:51",
+    "leistungs_code": "MARKTDATEN_ANALYSE",
+    "leistung": "Marktdaten-Analyse",
+    "betrag": 0.05,
+    "von": "Agent A",
+    "an_agent": "Agent B",
+    "status": "bezahlt",
+    "ist_testlauf": false
   }
 ]
