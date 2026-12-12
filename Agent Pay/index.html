@@ -6,41 +6,50 @@
   <title>AgentPay B2B Cockpit</title>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: #0f172a; color: #e2e8f0; padding: 24px; }
-    .container { max-width: 1260px; margin: 0 auto; }
-    .top-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
-    h1 { margin: 0 0 6px; font-size: 28px; color: #f8fafc; }
-    .sub { color: #94a3b8; font-size: 14px; }
-    .top-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .auto-toggle { display: inline-flex; align-items: center; gap: 6px; background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 8px 12px; font-size: 13px; color: #cbd5e1; }
+    body { margin: 0; background: #0f172a; color: #e2e8f0; padding: 20px; }
+    .container { max-width: 1240px; margin: 0 auto; }
+    .top-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+    h1 { margin: 0 0 4px; font-size: 26px; color: #f8fafc; }
+    .sub { color: #94a3b8; font-size: 13px; }
+    .top-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .auto-toggle { display: inline-flex; align-items: center; gap: 6px; background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 7px 11px; font-size: 13px; color: #cbd5e1; }
     .auto-toggle input { width: auto; margin: 0; }
-    .status-bar { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
-    .badge { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+    .status-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .badge { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
     .badge strong { color: #38bdf8; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin-bottom: 20px; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 18px; }
-    .card h2 { margin: 0 0 14px; font-size: 18px; color: #f1f5f9; }
-    label { display: block; font-size: 13px; color: #cbd5e1; margin-top: 10px; margin-bottom: 4px; }
-    input, select, textarea { width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 14px; }
-    textarea { resize: vertical; min-height: 76px; }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid #334155; padding-bottom: 10px; }
+    .tab-btn { margin-top: 0; width: auto; background: #1e293b; border: 1px solid #334155; color: #cbd5e1; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+    .tab-btn:hover { background: #334155; color: #f8fafc; }
+    .tab-btn.active { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+    .card:last-child { margin-bottom: 0; }
+    .card h2 { margin: 0 0 12px; font-size: 17px; color: #f1f5f9; }
+    label { display: block; font-size: 13px; color: #cbd5e1; margin-top: 9px; margin-bottom: 4px; }
+    input, select, textarea { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 14px; }
+    textarea { resize: vertical; min-height: 90px; }
     .inline-input { display: flex; gap: 8px; align-items: center; }
     .inline-input input { flex: 1; }
-    .row-check { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+    .row-check { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
     .row-check input { width: auto; margin: 0; }
-    button { margin-top: 14px; width: 100%; padding: 10px 14px; border: none; border-radius: 8px; background: #0284c7; color: white; font-weight: 600; font-size: 14px; cursor: pointer; }
+    button { margin-top: 12px; width: 100%; padding: 9px 13px; border: none; border-radius: 8px; background: #0284c7; color: white; font-weight: 600; font-size: 14px; cursor: pointer; }
     button:hover { background: #0369a1; }
-    button.secondary { margin-top: 0; width: auto; background: #334155; padding: 9px 14px; }
+    button.secondary { margin-top: 0; width: auto; background: #334155; padding: 8px 12px; font-size: 13px; }
     button.secondary:hover { background: #475569; }
-    button.mini { margin-top: 0; width: auto; padding: 5px 9px; font-size: 12px; background: #0f172a; border: 1px solid #475569; color: #e2e8f0; margin-right: 4px; margin-bottom: 4px; }
+    button.mini { margin-top: 0; width: auto; padding: 4px 8px; font-size: 12px; background: #0f172a; border: 1px solid #475569; color: #e2e8f0; margin-right: 4px; margin-bottom: 3px; }
     button.mini:hover { background: #334155; }
     button.mini.go { border-color: #22c55e; color: #86efac; }
-    .msg { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px; white-space: pre-wrap; display: none; }
+    .msg { margin-top: 10px; padding: 9px 11px; border-radius: 8px; font-size: 13px; white-space: pre-wrap; display: none; }
     .msg.ok { display: block; background: rgba(22, 163, 74, 0.2); border: 1px solid #22c55e; color: #bbf7d0; }
     .msg.err { display: block; background: rgba(220, 38, 38, 0.2); border: 1px solid #ef4444; color: #fecaca; }
-    .filter-bar { display: grid; grid-template-columns: 2fr 1fr auto; gap: 10px; margin-bottom: 8px; align-items: end; }
+    .filter-bar { display: grid; grid-template-columns: 2fr 1fr auto; gap: 10px; margin-bottom: 12px; align-items: end; }
     .filter-bar input, .filter-bar select { margin-top: 0; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #334155; vertical-align: top; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #334155; vertical-align: top; }
     th { color: #94a3b8; font-weight: 600; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; word-break: break-all; }
     .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #0f172a; border: 1px solid #475569; color: #e2e8f0; }
@@ -51,7 +60,7 @@
     .budget-fill { height: 100%; background: #38bdf8; }
     .budget-fill.warn { background: #eab308; }
     .budget-fill.high { background: #ef4444; }
-    pre.inspector { margin: 0; background: #0b1120; border: 1px solid #334155; border-radius: 10px; padding: 14px; font-size: 12px; color: #bae6fd; overflow-x: auto; max-height: 320px; }
+    pre.inspector { margin: 0; background: #0b1120; border: 1px solid #334155; border-radius: 10px; padding: 14px; font-size: 12px; color: #bae6fd; overflow-x: auto; max-height: 340px; }
     @media (max-width: 720px) {
       .filter-bar { grid-template-columns: 1fr; }
     }
@@ -62,7 +71,7 @@
     <div class="top-row">
       <div>
         <h1>AgentPay B2B Cockpit</h1>
-        <div class="sub">Steuerung, Limits, Schnell-Ausführung, Export, Notizen &amp; Inspektor</div>
+        <div class="sub">Kompakte Tab-Ansicht für Aufträge, Kunden, Zahlungen &amp; Tools</div>
       </div>
       <div class="top-actions">
         <label class="auto-toggle">
@@ -70,8 +79,6 @@
           Auto-Refresh (10s)
         </label>
         <button type="button" class="secondary" id="btnRefresh">Aktualisieren</button>
-        <button type="button" class="secondary" id="btnExportCsv">CSV Export</button>
-        <button type="button" class="secondary" id="btnExportJson">JSON Export</button>
       </div>
     </div>
 
@@ -87,208 +94,243 @@
       </div>
     </div>
 
-    <div class="grid">
-      <div class="card">
-        <h2>1. Auftrag anlegen</h2>
-        <form id="formAuftrag">
-          <label for="aufgabeId">Aufgabe-ID</label>
-          <div class="inline-input">
-            <input id="aufgabeId" placeholder="z. B. TASK-4005" required />
-            <button type="button" class="secondary" id="btnSuggestId">Vorschlag</button>
-          </div>
-
-          <label for="leistungSelect">Leistung</label>
-          <select id="leistungSelect"></select>
-
-          <label for="kundeSelect">Kunde</label>
-          <select id="kundeSelect"></select>
-
-          <label for="vonAgent">Von Agent</label>
-          <input id="vonAgent" value="Agent A" />
-
-          <label for="anAgent">An Agent (optional)</label>
-          <input id="anAgent" placeholder="leer = automatisch aus Leistung" />
-
-          <button type="submit">Auftrag anlegen</button>
-        </form>
-        <div id="msgAuftrag" class="msg"></div>
-      </div>
-
-      <div class="card">
-        <h2>2. Auftrag ausführen</h2>
-        <form id="formAusfuehren">
-          <label for="execAufgabeId">Aufgabe-ID</label>
-          <input id="execAufgabeId" placeholder="z. B. TASK-4005" required />
-
-          <label for="betragEthLive">Live-Betrag ETH (falls Live-TX)</label>
-          <input id="betragEthLive" type="number" step="0.0001" value="0.0" />
-
-          <div class="row-check">
-            <input id="liveTx" type="checkbox" />
-            <label for="liveTx" style="margin:0;">Live-Transaktion senden (live_tx)</label>
-          </div>
-
-          <button type="submit">Auftrag ausführen</button>
-        </form>
-        <div id="msgAusfuehren" class="msg"></div>
-      </div>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="tab-auftraege">Aufträge &amp; Ausführung</button>
+      <button type="button" class="tab-btn" data-tab="tab-kunden">Kunden &amp; Preisliste</button>
+      <button type="button" class="tab-btn" data-tab="tab-zahlungen">Zahlungen &amp; TX</button>
+      <button type="button" class="tab-btn" data-tab="tab-tools">Inspektor, Export &amp; Notizen</button>
     </div>
 
-    <div class="grid">
-      <div class="card">
-        <h2>3. Neuen Kunden anlegen</h2>
-        <form id="formKunde">
-          <label for="kundeId">Kunde-ID</label>
-          <input id="kundeId" placeholder="z. B. KUNDE-04" required />
+    <!-- TAB 1: AUFTRÄGE & AUSFÜHRUNG -->
+    <div id="tab-auftraege" class="tab-panel active">
+      <div class="grid">
+        <div class="card">
+          <h2>1. Auftrag anlegen</h2>
+          <form id="formAuftrag">
+            <label for="aufgabeId">Aufgabe-ID</label>
+            <div class="inline-input">
+              <input id="aufgabeId" placeholder="z. B. TASK-4005" required />
+              <button type="button" class="secondary" id="btnSuggestId">Vorschlag</button>
+            </div>
 
-          <label for="kundeName">Name</label>
-          <input id="kundeName" placeholder="z. B. Muster GmbH" required />
+            <label for="leistungSelect">Leistung</label>
+            <select id="leistungSelect"></select>
 
-          <label for="tageslimit">Tageslimit (USDC)</label>
-          <input id="tageslimit" type="number" step="0.01" value="1.0" />
+            <label for="kundeSelect">Kunde</label>
+            <select id="kundeSelect"></select>
 
-          <label for="maxZahlung">Max. Einzelzahlung (USDC)</label>
-          <input id="maxZahlung" type="number" step="0.01" value="0.25" />
+            <label for="vonAgent">Von Agent</label>
+            <input id="vonAgent" value="Agent A" />
 
-          <button type="submit">Kunde speichern</button>
-        </form>
-        <div id="msgKunde" class="msg"></div>
-      </div>
+            <label for="anAgent">An Agent (optional)</label>
+            <input id="anAgent" placeholder="leer = automatisch aus Leistung" />
 
-      <div class="card">
-        <h2>4. Neue Leistung anlegen</h2>
-        <form id="formLeistung">
-          <label for="leistungCode">Leistungscode</label>
-          <input id="leistungCode" placeholder="z. B. L-02" required />
+            <button type="submit">Auftrag anlegen</button>
+          </form>
+          <div id="msgAuftrag" class="msg"></div>
+        </div>
 
-          <label for="leistungBez">Bezeichnung</label>
-          <input id="leistungBez" placeholder="z. B. Datenanalyse" required />
+        <div class="card">
+          <h2>2. Auftrag ausführen</h2>
+          <form id="formAusfuehren">
+            <label for="execAufgabeId">Aufgabe-ID</label>
+            <input id="execAufgabeId" placeholder="z. B. TASK-4005" required />
 
-          <label for="leistungPreis">Preis (USDC)</label>
-          <input id="leistungPreis" type="number" step="0.0001" value="0.05" required />
+            <label for="betragEthLive">Live-Betrag ETH (falls Live-TX)</label>
+            <input id="betragEthLive" type="number" step="0.0001" value="0.0" />
 
-          <label for="leistungAgent">Ziel-Agent</label>
-          <input id="leistungAgent" value="Agent B" />
+            <div class="row-check">
+              <input id="liveTx" type="checkbox" />
+              <label for="liveTx" style="margin:0;">Live-Transaktion senden (live_tx)</label>
+            </div>
 
-          <button type="submit">Leistung speichern</button>
-        </form>
-        <div id="msgLeistung" class="msg"></div>
-      </div>
-    </div>
-
-    <div class="grid">
-      <div class="card">
-        <h2>Aktive Kunden &amp; Tagesbudget (<span id="countKunden">0</span>)</h2>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>ID / Name</th>
-                <th>Tagesbudget</th>
-                <th>Max. TX</th>
-                <th>Aktion</th>
-              </tr>
-            </thead>
-            <tbody id="tblKunden"></tbody>
-          </table>
+            <button type="submit">Auftrag ausführen</button>
+          </form>
+          <div id="msgAusfuehren" class="msg"></div>
         </div>
       </div>
 
       <div class="card">
-        <h2>Aktive Preisliste (<span id="countLeistungen">0</span>)</h2>
+        <h2>Letzte Aufträge (<span id="countAuftraege">0</span>)</h2>
+        <div class="filter-bar">
+          <div>
+            <label for="filterSuche">Suche (Aufgabe-ID, Kunde, Leistung, Agent, Status)</label>
+            <input id="filterSuche" placeholder="z. B. TASK-4004, KUNDE-03, bezahlt..." />
+          </div>
+          <div>
+            <label for="filterStatus">Status-Filter</label>
+            <select id="filterStatus">
+              <option value="ALLE">Alle Status</option>
+              <option value="BEZAHLT">Bezahlt / Erledigt</option>
+              <option value="OFFEN">Offen / Angelegt</option>
+              <option value="FEHLER">Fehler / Abgelehnt</option>
+            </select>
+          </div>
+          <button type="button" class="secondary" id="btnFilterReset">Zurücksetzen</button>
+        </div>
         <div style="overflow-x:auto;">
           <table>
             <thead>
               <tr>
-                <th>Code / Leistung</th>
-                <th>Preis</th>
-                <th>Agent</th>
+                <th>Aufgabe-ID</th>
+                <th>Kunde</th>
+                <th>Leistung</th>
+                <th>Agenten (Von → An)</th>
+                <th>Betrag</th>
+                <th>Status</th>
+                <th>Zeitstempel</th>
                 <th>Aktion</th>
               </tr>
             </thead>
-            <tbody id="tblLeistungen"></tbody>
+            <tbody id="tblAuftraege"></tbody>
           </table>
         </div>
       </div>
     </div>
 
-    <div class="card" style="margin-bottom: 18px;">
-      <h2>Filter für Aufträge &amp; Zahlungen</h2>
-      <div class="filter-bar">
-        <div>
-          <label for="filterSuche">Suche (Aufgabe-ID, Kunde, Leistung, Agent, Hash)</label>
-          <input id="filterSuche" placeholder="z. B. TASK-4004, KUNDE-03, bezahlt..." />
-        </div>
-        <div>
-          <label for="filterStatus">Status-Filter</label>
-          <select id="filterStatus">
-            <option value="ALLE">Alle Status</option>
-            <option value="BEZAHLT">Bezahlt / Erledigt</option>
-            <option value="OFFEN">Offen / Angelegt</option>
-            <option value="FEHLER">Fehler / Abgelehnt</option>
-          </select>
-        </div>
-        <button type="button" class="secondary" id="btnFilterReset">Filter zurücksetzen</button>
-      </div>
-    </div>
-    <div class="card" style="margin-bottom: 18px;">
-      <h2>Letzte Aufträge (<span id="countAuftraege">0</span>)</h2>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Aufgabe-ID</th>
-              <th>Kunde</th>
-              <th>Leistung</th>
-              <th>Agenten (Von → An)</th>
-              <th>Betrag</th>
-              <th>Status</th>
-              <th>Zeitstempel</th>
-              <th>Aktion</th>
-            </tr>
-          </thead>
-          <tbody id="tblAuftraege"></tbody>
-        </table>
-      </div>
-    </div>
+    <!-- TAB 2: KUNDEN & PREISLISTE -->
+    <div id="tab-kunden" class="tab-panel">
+      <div class="grid">
+        <div class="card">
+          <h2>3. Neuen Kunden anlegen</h2>
+          <form id="formKunde">
+            <label for="kundeId">Kunde-ID</label>
+            <input id="kundeId" placeholder="z. B. KUNDE-04" required />
 
-    <div class="card" style="margin-bottom: 18px;">
-      <h2>Letzte Zahlungen &amp; TX-Details (<span id="countZahlungen">0</span>)</h2>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Aufgabe-ID</th>
-              <th>Kunde / Agent</th>
-              <th>Gesamtkosten</th>
-              <th>Gebühr</th>
-              <th>TX-Hash / Referenz</th>
-              <th>Status</th>
-              <th>Zeitstempel</th>
-              <th>Aktion</th>
-            </tr>
-          </thead>
-          <tbody id="tblZahlungen"></tbody>
-        </table>
+            <label for="kundeName">Name</label>
+            <input id="kundeName" placeholder="z. B. Muster GmbH" required />
+
+            <label for="tageslimit">Tageslimit (USDC)</label>
+            <input id="tageslimit" type="number" step="0.01" value="1.0" />
+
+            <label for="maxZahlung">Max. Einzelzahlung (USDC)</label>
+            <input id="maxZahlung" type="number" step="0.01" value="0.25" />
+
+            <button type="submit">Kunde speichern</button>
+          </form>
+          <div id="msgKunde" class="msg"></div>
+        </div>
+
+        <div class="card">
+          <h2>4. Neue Leistung anlegen</h2>
+          <form id="formLeistung">
+            <label for="leistungCode">Leistungscode</label>
+            <input id="leistungCode" placeholder="z. B. L-02" required />
+
+            <label for="leistungBez">Bezeichnung</label>
+            <input id="leistungBez" placeholder="z. B. Datenanalyse" required />
+
+            <label for="leistungPreis">Preis (USDC)</label>
+            <input id="leistungPreis" type="number" step="0.0001" value="0.05" required />
+
+            <label for="leistungAgent">Ziel-Agent</label>
+            <input id="leistungAgent" value="Agent B" />
+
+            <button type="submit">Leistung speichern</button>
+          </form>
+          <div id="msgLeistung" class="msg"></div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2>Aktive Kunden &amp; Tagesbudget (<span id="countKunden">0</span>)</h2>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID / Name</th>
+                  <th>Tagesbudget</th>
+                  <th>Max. TX</th>
+                  <th>Aktion</th>
+                </tr>
+              </thead>
+              <tbody id="tblKunden"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Aktive Preisliste (<span id="countLeistungen">0</span>)</h2>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Code / Leistung</th>
+                  <th>Preis</th>
+                  <th>Agent</th>
+                  <th>Aktion</th>
+                </tr>
+              </thead>
+              <tbody id="tblLeistungen"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
-
-    <div class="grid">
+    <!-- TAB 3: ZAHLUNGEN & TX -->
+    <div id="tab-zahlungen" class="tab-panel">
       <div class="card">
-        <div class="top-row" style="margin-bottom:10px;">
-          <h2 style="margin:0;">Datensatz-Inspektor (JSON)</h2>
-          <button type="button" class="secondary" id="btnClearInspector">Leeren</button>
+        <h2>Letzte Zahlungen &amp; TX-Details (<span id="countZahlungen">0</span>)</h2>
+        <div class="filter-bar">
+          <div>
+            <label for="filterTxSuche">Suche (Aufgabe-ID, Kunde, Agent, TX-Hash)</label>
+            <input id="filterTxSuche" placeholder="z. B. 0x..., TASK-4004, KUNDE-03..." />
+          </div>
+          <div>
+            <label for="filterTxStatus">Status-Filter</label>
+            <select id="filterTxStatus">
+              <option value="ALLE">Alle Status</option>
+              <option value="BEZAHLT">Bezahlt / Erledigt</option>
+              <option value="OFFEN">Offen / Angelegt</option>
+              <option value="FEHLER">Fehler / Abgelehnt</option>
+            </select>
+          </div>
+          <button type="button" class="secondary" id="btnTxFilterReset">Zurücksetzen</button>
         </div>
-        <pre class="inspector" id="jsonInspector">Klicke bei einem Auftrag oder einer Zahlung auf „Details“, um den vollständigen Datensatz anzuzeigen.</pre>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Aufgabe-ID</th>
+                <th>Kunde / Agent</th>
+                <th>Gesamtkosten</th>
+                <th>Gebühr</th>
+                <th>TX-Hash / Referenz</th>
+                <th>Status</th>
+                <th>Zeitstempel</th>
+                <th>Aktion</th>
+              </tr>
+            </thead>
+            <tbody id="tblZahlungen"></tbody>
+          </table>
+        </div>
       </div>
+    </div>
 
-      <div class="card">
-        <div class="top-row" style="margin-bottom:10px;">
-          <h2 style="margin:0;">Test-Notizen &amp; Session-Log</h2>
-          <button type="button" class="secondary" id="btnClearNotes">Löschen</button>
+    <!-- TAB 4: INSPEKTOR, EXPORT & NOTIZEN -->
+    <div id="tab-tools" class="tab-panel">
+      <div class="grid">
+        <div class="card">
+          <div class="top-row" style="margin-bottom:10px;">
+            <h2 style="margin:0;">Datensatz-Inspektor (JSON)</h2>
+            <button type="button" class="secondary" id="btnClearInspector">Leeren</button>
+          </div>
+          <pre class="inspector" id="jsonInspector">Klicke bei einem Auftrag oder einer Zahlung auf „Details“, um den vollständigen Datensatz anzuzeigen.</pre>
         </div>
-        <label for="sessionNotes">Lokal im Browser gespeichert (bleibt beim Neuladen erhalten)</label>
-        <textarea id="sessionNotes" placeholder="z. B. Test-Aufträge, offene Punkte für Live-Modus, Notizen..."></textarea>
+
+        <div class="card">
+          <div class="top-row" style="margin-bottom:10px;">
+            <h2 style="margin:0;">Export &amp; Test-Notizen</h2>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="secondary" id="btnExportCsv">CSV Export</button>
+              <button type="button" class="secondary" id="btnExportJson">JSON Export</button>
+              <button type="button" class="secondary" id="btnClearNotes">Notizen löschen</button>
+            </div>
+          </div>
+          <label for="sessionNotes">Lokal im Browser gespeichert (bleibt beim Neuladen erhalten)</label>
+          <textarea id="sessionNotes" placeholder="z. B. Test-Aufträge, offene Punkte für Live-Modus, Notizen..."></textarea>
+        </div>
       </div>
     </div>
   </div>
@@ -299,6 +341,15 @@
     let renderedAuftraege = [];
     let renderedZahlungen = [];
     let autoTimer = null;
+
+    function switchTab(tabId) {
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === tabId);
+      });
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        panel.classList.toggle("active", panel.id === tabId);
+      });
+    }
 
     function showMsg(elId, ok, text) {
       const el = document.getElementById(elId);
@@ -344,9 +395,11 @@
       const rec = kind === "auftrag" ? renderedAuftraege[idx] : renderedZahlungen[idx];
       const box = document.getElementById("jsonInspector");
       box.textContent = rec ? JSON.stringify(rec, null, 2) : "Kein Datensatz gefunden.";
+      switchTab("tab-tools");
     }
 
     function prepareExec(aufgabeId) {
+      switchTab("tab-auftraege");
       document.getElementById("execAufgabeId").value = aufgabeId || "";
       document.getElementById("execAufgabeId").focus();
     }
@@ -364,6 +417,7 @@
     }
 
     function selectKundeForOrder(kundeId) {
+      switchTab("tab-auftraege");
       const sel = document.getElementById("kundeSelect");
       if ([...sel.options].some((o) => o.value === kundeId)) {
         sel.value = kundeId;
@@ -372,6 +426,7 @@
     }
 
     function selectLeistungForOrder(code) {
+      switchTab("tab-auftraege");
       const sel = document.getElementById("leistungSelect");
       if ([...sel.options].some((o) => o.value === code)) {
         sel.value = code;
@@ -494,6 +549,8 @@
     function renderTables() {
       const query = document.getElementById("filterSuche").value.trim().toLowerCase();
       const statusFilter = document.getElementById("filterStatus").value;
+      const txQuery = document.getElementById("filterTxSuche").value.trim().toLowerCase();
+      const txStatus = document.getElementById("filterTxStatus").value;
 
       renderedAuftraege = (latestDash.auftraege || [])
         .slice()
@@ -503,7 +560,7 @@
       renderedZahlungen = (latestDash.zahlungen || [])
         .slice()
         .reverse()
-        .filter((z) => matchesFilter(z, query, statusFilter));
+        .filter((z) => matchesFilter(z, txQuery, txStatus));
 
       document.getElementById("countAuftraege").textContent = renderedAuftraege.length;
       document.getElementById("countZahlungen").textContent = renderedZahlungen.length;
@@ -685,6 +742,10 @@
       }
     }
 
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
     const notesEl = document.getElementById("sessionNotes");
     notesEl.value = localStorage.getItem(NOTES_STORAGE_KEY) || "";
     notesEl.addEventListener("input", () => {
@@ -721,6 +782,14 @@
     document.getElementById("btnFilterReset").addEventListener("click", () => {
       document.getElementById("filterSuche").value = "";
       document.getElementById("filterStatus").value = "ALLE";
+      renderTables();
+    });
+
+    document.getElementById("filterTxSuche").addEventListener("input", renderTables);
+    document.getElementById("filterTxStatus").addEventListener("change", renderTables);
+    document.getElementById("btnTxFilterReset").addEventListener("click", () => {
+      document.getElementById("filterTxSuche").value = "";
+      document.getElementById("filterTxStatus").value = "ALLE";
       renderTables();
     });
 

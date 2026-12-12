@@ -93,6 +93,45 @@ class AgentPayHandler(BaseHTTPRequestHandler):
             self._send_json({"error": "Ungültiges JSON im Request-Body"}, status_code=400)
             return
 
+        if path == "/api/kunden":
+            kunde_id = str(data.get("kunde_id", "")).strip().upper()
+            name = str(data.get("name", "")).strip()
+            tageslimit = float(data.get("tageslimit", 1.0))
+            max_zahlung = float(data.get("max_zahlung", 0.25))
+
+            if not kunde_id or not name:
+                self._send_json({"error": "kunde_id und name sind erforderlich"}, status_code=400)
+                return
+
+            core.KUNDEN[kunde_id] = {
+                "name": name,
+                "tageslimit": tageslimit,
+                "max_zahlung": max_zahlung,
+            }
+            if hasattr(core, "speichere_kunden"):
+                core.speichere_kunden()
+            self._send_json({"ok": True, "kunde_id": kunde_id, "kunde": core.KUNDEN[kunde_id]}, status_code=201)
+            return
+
+        if path == "/api/leistungen":
+            code = str(data.get("code", "")).strip().upper()
+            bezeichnung = str(data.get("bezeichnung", "")).strip()
+            preis = float(data.get("preis", 0.0))
+            agent = str(data.get("agent", "Agent B")).strip()
+
+            if not code or not bezeichnung or preis <= 0:
+                self._send_json({"error": "code, bezeichnung und preis (> 0) sind erforderlich"}, status_code=400)
+                return
+
+            core.PREISLISTE[code] = {
+                "bezeichnung": bezeichnung,
+                "preis": preis,
+                "agent": agent,
+            }
+            if hasattr(core, "speichere_leistungen"):
+                core.speichere_leistungen()
+            self._send_json({"ok": True, "code": code, "leistung": core.PREISLISTE[code]}, status_code=201)
+            return
         if path == "/api/auftraege":
             aufgabe_id = str(data.get("aufgabe_id", "")).strip()
             leistungs_code = str(data.get("leistungs_code", "")).strip().upper()
