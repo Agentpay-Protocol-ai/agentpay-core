@@ -39,6 +39,20 @@ class AgentPayHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
 
+        if path in ("/", "/index.html"):
+            try:
+                with open("index.html", "rb") as f:
+                    content = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                self.wfile.write(content)
+                return
+            except FileNotFoundError:
+                self._send_json({"error": "index.html nicht gefunden"}, status_code=404)
+                return
+
         if path == "/api/health":
             self._send_json({
                 "ok": True,

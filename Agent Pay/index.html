@@ -195,7 +195,7 @@
       document.getElementById("feedback").textContent = text;
     }
 
-    async function ladeDashboard() {
+    async function ladeDashboard(meldung = "") {
       try {
         const [healthRes, dashRes] = await Promise.all([
           fetch(`${API}/api/health`),
@@ -266,7 +266,7 @@
           zahlungenBody.appendChild(tr);
         });
 
-        setFeedback("Dashboard aktuell.");
+        setFeedback(meldung || "Dashboard aktuell.");
       } catch (err) {
         setFeedback(`Fehler beim Laden: ${err.message}`);
       }
@@ -288,11 +288,13 @@
         })
       });
       const data = await res.json();
-      setFeedback(data.ok ? `Auftrag angelegt: ${aufgabeId}` : (data.meldung || data.error));
+      const meldung = data.ok
+        ? `Auftrag angelegt: ${aufgabeId}`
+        : (data.meldung || data.error || "Fehler beim Anlegen.");
       if (data.ok) {
         document.getElementById("ausfuehren_id").value = aufgabeId;
-        await ladeDashboard();
       }
+      await ladeDashboard(meldung);
     });
 
     document.getElementById("form-ausfuehren").addEventListener("submit", async (e) => {
@@ -304,8 +306,8 @@
         body: JSON.stringify({ aufgabe_id: aufgabeId })
       });
       const data = await res.json();
-      setFeedback(data.meldung || data.error || "Ausgeführt.");
-      await ladeDashboard();
+      const meldung = data.meldung || data.error || "Ausgeführt.";
+      await ladeDashboard(meldung);
     });
 
     ladeDashboard();
