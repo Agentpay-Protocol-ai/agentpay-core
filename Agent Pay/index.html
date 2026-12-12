@@ -6,63 +6,84 @@
   <title>AgentPay B2B Cockpit</title>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: #0f172a; color: #e2e8f0; padding: 20px; }
-    .container { max-width: 1240px; margin: 0 auto; }
-    .top-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
-    h1 { margin: 0 0 4px; font-size: 26px; color: #f8fafc; }
-    .sub { color: #94a3b8; font-size: 13px; }
-    .top-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .auto-toggle { display: inline-flex; align-items: center; gap: 6px; background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 7px 11px; font-size: 13px; color: #cbd5e1; }
-    .auto-toggle input { width: auto; margin: 0; }
-    .status-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
-    .badge { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
-    .badge strong { color: #38bdf8; }
+    body { margin: 0; background: #0b1120; color: #e6edf7; padding: 24px; font-size: 15px; line-height: 1.45; }
+    .container { max-width: 1280px; margin: 0 auto; }
+    .top-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
+    h1 { margin: 0 0 4px; font-size: 30px; color: #f8fafc; letter-spacing: -0.02em; }
+    .sub { color: #94a3b8; font-size: 14px; }
+    .top-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
-    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid #334155; padding-bottom: 10px; }
-    .tab-btn { margin-top: 0; width: auto; background: #1e293b; border: 1px solid #334155; color: #cbd5e1; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; }
-    .tab-btn:hover { background: #334155; color: #f8fafc; }
-    .tab-btn.active { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
+    .auto-toggle { display: inline-flex; align-items: center; gap: 8px; background: #131c31; border: 1px solid #2b3a55; border-radius: 10px; padding: 9px 14px; font-size: 14px; color: #cbd5e1; cursor: pointer; }
+    .auto-toggle input { width: auto; margin: 0; }
+
+    .status-bar { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+    .badge { background: #131c31; border: 1px solid #26344d; border-radius: 12px; padding: 11px 15px; font-size: 14px; }
+    .badge strong { color: #5eead4; font-size: 15px; }
+    .badge.warn-chain { border-color: #d97706; background: rgba(217, 119, 6, 0.12); }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid #26344d; padding-bottom: 12px; }
+    .tab-btn { margin-top: 0; width: auto; background: #131c31; border: 1px solid #26344d; color: #cbd5e1; padding: 10px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+    .tab-btn:hover { background: #1e293b; color: #f8fafc; }
+    .tab-btn.active { background: #0f766e; border-color: #2dd4bf; color: #ffffff; }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; margin-bottom: 18px; }
+    .card { background: #131c31; border: 1px solid #26344d; border-radius: 16px; padding: 20px; margin-bottom: 18px; }
     .card:last-child { margin-bottom: 0; }
-    .card h2 { margin: 0 0 12px; font-size: 17px; color: #f1f5f9; }
-    label { display: block; font-size: 13px; color: #cbd5e1; margin-top: 9px; margin-bottom: 4px; }
-    input, select, textarea { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 14px; }
-    textarea { resize: vertical; min-height: 90px; }
-    .inline-input { display: flex; gap: 8px; align-items: center; }
+    .card h2 { margin: 0 0 14px; font-size: 19px; color: #f8fafc; }
+
+    label { display: block; font-size: 14px; color: #cbd5e1; margin-top: 12px; margin-bottom: 5px; font-weight: 500; }
+    input, select, textarea { width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid #334666; background: #0b1120; color: #f8fafc; font-size: 15px; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #2dd4bf; }
+    textarea { resize: vertical; min-height: 110px; }
+
+    .inline-input { display: flex; gap: 10px; align-items: center; }
     .inline-input input { flex: 1; }
-    .row-check { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-    .row-check input { width: auto; margin: 0; }
-    button { margin-top: 12px; width: 100%; padding: 9px 13px; border: none; border-radius: 8px; background: #0284c7; color: white; font-weight: 600; font-size: 14px; cursor: pointer; }
-    button:hover { background: #0369a1; }
-    button.secondary { margin-top: 0; width: auto; background: #334155; padding: 8px 12px; font-size: 13px; }
-    button.secondary:hover { background: #475569; }
-    button.mini { margin-top: 0; width: auto; padding: 4px 8px; font-size: 12px; background: #0f172a; border: 1px solid #475569; color: #e2e8f0; margin-right: 4px; margin-bottom: 3px; }
-    button.mini:hover { background: #334155; }
-    button.mini.go { border-color: #22c55e; color: #86efac; }
-    .msg { margin-top: 10px; padding: 9px 11px; border-radius: 8px; font-size: 13px; white-space: pre-wrap; display: none; }
-    .msg.ok { display: block; background: rgba(22, 163, 74, 0.2); border: 1px solid #22c55e; color: #bbf7d0; }
-    .msg.err { display: block; background: rgba(220, 38, 38, 0.2); border: 1px solid #ef4444; color: #fecaca; }
-    .filter-bar { display: grid; grid-template-columns: 2fr 1fr auto; gap: 10px; margin-bottom: 12px; align-items: end; }
+    .row-check { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+    .row-check input { width: auto; margin: 0; transform: scale(1.15); }
+
+    button { margin-top: 16px; width: 100%; padding: 12px 16px; border: none; border-radius: 10px; background: #0f766e; color: #f8fafc; font-weight: 600; font-size: 15px; cursor: pointer; transition: background 0.15s ease; }
+    button:hover { background: #115e59; }
+    button.secondary { margin-top: 0; width: auto; background: #1e293b; border: 1px solid #334666; color: #e2e8f0; padding: 10px 14px; font-size: 14px; }
+    button.secondary:hover { background: #2b3a55; }
+    button.wallet-btn { margin-top: 0; width: auto; background: #1d4ed8; border: 1px solid #60a5fa; color: #ffffff; padding: 10px 15px; font-size: 14px; }
+    button.wallet-btn:hover { background: #1e40af; }
+    button.wallet-btn.connected { background: #065f46; border-color: #34d399; }
+    button.mini { margin-top: 0; width: auto; padding: 6px 10px; font-size: 13px; background: #0b1120; border: 1px solid #334666; color: #e2e8f0; margin-right: 6px; margin-bottom: 4px; border-radius: 8px; }
+    button.mini:hover { background: #1e293b; }
+    button.mini.go { border-color: #10b981; color: #6ee7b7; }
+
+    .preview-box { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #0b1120; border: 1px solid #26344d; font-size: 14px; color: #cbd5e1; }
+    .preview-box strong { color: #5eead4; }
+
+    .msg { margin-top: 12px; padding: 11px 13px; border-radius: 10px; font-size: 14px; white-space: pre-wrap; display: none; }
+    .msg.ok { display: block; background: rgba(16, 185, 129, 0.16); border: 1px solid #10b981; color: #a7f3d0; }
+    .msg.err { display: block; background: rgba(239, 68, 68, 0.16); border: 1px solid #ef4444; color: #fecaca; }
+
+    .filter-bar { display: grid; grid-template-columns: 2fr 1fr auto; gap: 12px; margin-bottom: 14px; align-items: end; }
     .filter-bar input, .filter-bar select { margin-top: 0; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #334155; vertical-align: top; }
-    th { color: #94a3b8; font-weight: 600; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; word-break: break-all; }
-    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #0f172a; border: 1px solid #475569; color: #e2e8f0; }
-    .pill.paid { border-color: #22c55e; color: #86efac; }
-    .pill.open { border-color: #eab308; color: #fde047; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 9px; border-bottom: 1px solid #26344d; vertical-align: top; }
+    th { color: #94a3b8; font-weight: 600; font-size: 13px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; word-break: break-all; }
+    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #0b1120; border: 1px solid #475569; color: #e2e8f0; }
+    .pill.paid { border-color: #10b981; color: #6ee7b7; }
+    .pill.open { border-color: #f59e0b; color: #fcd34d; }
     .pill.err { border-color: #ef4444; color: #fca5a5; }
-    .budget-bar { width: 100%; height: 7px; background: #0f172a; border-radius: 999px; overflow: hidden; margin-top: 5px; border: 1px solid #334155; }
-    .budget-fill { height: 100%; background: #38bdf8; }
-    .budget-fill.warn { background: #eab308; }
+
+    .budget-bar { width: 100%; height: 8px; background: #0b1120; border-radius: 999px; overflow: hidden; margin-top: 6px; border: 1px solid #26344d; }
+    .budget-fill { height: 100%; background: #2dd4bf; }
+    .budget-fill.warn { background: #f59e0b; }
     .budget-fill.high { background: #ef4444; }
-    pre.inspector { margin: 0; background: #0b1120; border: 1px solid #334155; border-radius: 10px; padding: 14px; font-size: 12px; color: #bae6fd; overflow-x: auto; max-height: 340px; }
-    @media (max-width: 720px) {
+
+    pre.inspector { margin: 0; background: #080d18; border: 1px solid #26344d; border-radius: 12px; padding: 15px; font-size: 13px; color: #99f6e4; overflow-x: auto; max-height: 360px; }
+
+    @media (max-width: 760px) {
       .filter-bar { grid-template-columns: 1fr; }
+      body { padding: 14px; }
+      h1 { font-size: 25px; }
     }
   </style>
 </head>
@@ -71,9 +92,10 @@
     <div class="top-row">
       <div>
         <h1>AgentPay B2B Cockpit</h1>
-        <div class="sub">Kompakte Tab-Ansicht für Aufträge, Kunden, Zahlungen &amp; Tools</div>
+        <div class="sub">Browser-Steuerung für Aufträge, Zahlungen, Kunden &amp; optionale MetaMask-Anbindung</div>
       </div>
       <div class="top-actions">
+        <button type="button" class="wallet-btn" id="btnConnectMetaMask">MetaMask verbinden</button>
         <label class="auto-toggle">
           <input type="checkbox" id="chkAutoRefresh" />
           Auto-Refresh (10s)
@@ -88,8 +110,11 @@
       <div class="badge">Bezahlte Aufträge: <strong id="stBezahlt">0</strong></div>
       <div class="badge">Brutto: <strong id="stBrutto">0</strong> USDC</div>
       <div class="badge">Gebühren: <strong id="stGebuehren">0</strong> USDC</div>
+      <div class="badge" id="mmBadge">
+        MetaMask: <strong class="mono" id="stMetaMask">Nicht verbunden (optional)</strong>
+      </div>
       <div class="badge">
-        Wallet: <strong class="mono" id="stWallet">-</strong>
+        Backend-Wallet: <strong class="mono" id="stWallet">-</strong>
         <button type="button" class="mini" style="margin-left:8px;" id="btnCopyWallet">Kopieren</button>
       </div>
     </div>
@@ -125,6 +150,10 @@
             <label for="anAgent">An Agent (optional)</label>
             <input id="anAgent" placeholder="leer = automatisch aus Leistung" />
 
+            <div class="preview-box" id="orderPreview">
+              Vorschau: <strong id="prevPreis">-</strong> · Ziel-Agent: <strong id="prevAgent">-</strong>
+            </div>
+
             <button type="submit">Auftrag anlegen</button>
           </form>
           <div id="msgAuftrag" class="msg"></div>
@@ -136,12 +165,15 @@
             <label for="execAufgabeId">Aufgabe-ID</label>
             <input id="execAufgabeId" placeholder="z. B. TASK-4005" required />
 
-            <label for="betragEthLive">Live-Betrag ETH (falls Live-TX)</label>
+            <label for="betragEthLive">Live-Betrag ETH (für MetaMask / Live-TX)</label>
             <input id="betragEthLive" type="number" step="0.0001" value="0.0" />
+
+            <label for="empfaengerAdresse">Empfänger-Wallet (optional für direkte MetaMask-ETH-TX)</label>
+            <input id="empfaengerAdresse" class="mono" placeholder="0x... (leer = Standard-Backend-Ausführung)" />
 
             <div class="row-check">
               <input id="liveTx" type="checkbox" />
-              <label for="liveTx" style="margin:0;">Live-Transaktion senden (live_tx)</label>
+              <label for="liveTx" style="margin:0;">Live-Transaktion aktivieren (nutzt MetaMask falls verbunden, sonst Backend)</label>
             </div>
 
             <button type="submit">Auftrag ausführen</button>
@@ -268,7 +300,7 @@
         </div>
       </div>
     </div>
-    <!-- TAB 3: ZAHLUNGEN & TX -->
+<!-- TAB 3: ZAHLUNGEN & TX -->
     <div id="tab-zahlungen" class="tab-panel">
       <div class="card">
         <h2>Letzte Zahlungen &amp; TX-Details (<span id="countZahlungen">0</span>)</h2>
@@ -322,7 +354,7 @@
         <div class="card">
           <div class="top-row" style="margin-bottom:10px;">
             <h2 style="margin:0;">Export &amp; Test-Notizen</h2>
-            <div style="display:flex; gap:8px;">
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
               <button type="button" class="secondary" id="btnExportCsv">CSV Export</button>
               <button type="button" class="secondary" id="btnExportJson">JSON Export</button>
               <button type="button" class="secondary" id="btnClearNotes">Notizen löschen</button>
@@ -338,9 +370,13 @@
   <script>
     const NOTES_STORAGE_KEY = "agentpay_cockpit_notes_v1";
     let latestDash = { auftraege: [], zahlungen: [], kunden: {}, leistungen: {}, summen: {} };
+    let backendChainId = null;
     let renderedAuftraege = [];
     let renderedZahlungen = [];
     let autoTimer = null;
+
+    let mmAccount = null;
+    let mmChainId = null;
 
     function switchTab(tabId) {
       document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -363,6 +399,105 @@
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function shortAddr(addr) {
+      if (!addr || addr.length < 12) return addr || "-";
+      return `${addr.slice(0, 6)}...${addr.slice(-4)}`;
+    }
+
+    function updateMetaMaskUi() {
+      const btn = document.getElementById("btnConnectMetaMask");
+      const st = document.getElementById("stMetaMask");
+      const badge = document.getElementById("mmBadge");
+      badge.classList.remove("warn-chain");
+
+      if (!window.ethereum) {
+        btn.textContent = "MetaMask nicht erkannt";
+        btn.classList.remove("connected");
+        st.textContent = "Nicht installiert (Browser-Modus aktiv)";
+        return;
+      }
+
+      if (!mmAccount) {
+        btn.textContent = "MetaMask verbinden";
+        btn.classList.remove("connected");
+        st.textContent = "Bereit (nicht verbunden)";
+        return;
+      }
+
+      const chainNum = mmChainId ? parseInt(mmChainId, 16) : null;
+      const chainLabel = chainNum ? `Chain ${chainNum}` : "Unbekannt";
+      st.textContent = `${shortAddr(mmAccount)} (${chainLabel})`;
+      btn.textContent = `MetaMask: ${shortAddr(mmAccount)}`;
+      btn.classList.add("connected");
+
+      if (backendChainId && chainNum && Number(backendChainId) !== Number(chainNum)) {
+        badge.classList.add("warn-chain");
+        st.textContent += ` · Erwartet: Chain ${backendChainId}`;
+      }
+    }
+
+    async function connectMetaMask() {
+      if (!window.ethereum) {
+        showMsg("msgAusfuehren", false, "Keine MetaMask-Erweiterung im Browser gefunden. Du kannst das Cockpit weiterhin normal ohne MetaMask nutzen.");
+        updateMetaMaskUi();
+        return;
+      }
+      try {
+        const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+        const chainHex = await window.ethereum.request({ method: "eth_chainId" });
+        mmAccount = accounts && accounts.length ? accounts[0] : null;
+        mmChainId = chainHex || null;
+        updateMetaMaskUi();
+        if (mmAccount) {
+          showMsg("msgAusfuehren", true, `MetaMask verbunden: ${mmAccount}`);
+        }
+      } catch (err) {
+        showMsg("msgAusfuehren", false, `MetaMask-Verbindung abgebrochen oder fehlgeschlagen: ${err.message || err}`);
+      }
+    }
+
+    function ethToWeiHex(ethValue) {
+      const num = parseFloat(ethValue || "0");
+      if (Number.isNaN(num) || num <= 0) return "0x0";
+      const wei = BigInt(Math.round(num * 1e18));
+      return "0x" + wei.toString(16);
+    }
+
+    async function sendMetaMaskTxIfConfigured(toAddr, betragEth) {
+      const cleanTo = (toAddr || "").trim();
+      const numEth = parseFloat(betragEth || "0");
+      if (!cleanTo || Number.isNaN(numEth) || numEth <= 0) {
+        return null;
+      }
+      if (!window.ethereum || !mmAccount) {
+        throw new Error("Für eine direkte MetaMask-Zahlung an eine Empfänger-Adresse bitte zuerst MetaMask verbinden.");
+      }
+      const txHash = await window.ethereum.request({
+        method: "eth_sendTransaction",
+        params: [{
+          from: mmAccount,
+          to: cleanTo,
+          value: ethToWeiHex(numEth),
+        }],
+      });
+      return txHash;
+    }
+
+    function updateOrderPreview() {
+      const code = document.getElementById("leistungSelect").value;
+      const customAgent = document.getElementById("anAgent").value.trim();
+      const leist = (latestDash.leistungen || {})[code];
+      if (!leist) {
+        document.getElementById("prevPreis").textContent = "-";
+        document.getElementById("prevAgent").textContent = "-";
+        return;
+      }
+      const preis = parseFloat(leist.preis ?? 0);
+      const zielAgent = customAgent || leist.agent || "Agent B";
+      document.getElementById("prevPreis").textContent = `${preis} USDC`;
+      document.getElementById("prevAgent").textContent = zielAgent;
     }
 
     function copyText(text, label = "Wert") {
@@ -430,6 +565,7 @@
       const sel = document.getElementById("leistungSelect");
       if ([...sel.options].some((o) => o.value === code)) {
         sel.value = code;
+        updateOrderPreview();
         document.getElementById("aufgabeId").focus();
       }
     }
@@ -704,6 +840,7 @@
         const health = await hRes.json();
         const dash = await dRes.json();
         latestDash = dash;
+        backendChainId = health.chain_id ?? null;
 
         document.getElementById("stModus").textContent = health.modus || "-";
         document.getElementById("stChain").textContent = health.chain_id ?? "-";
@@ -735,6 +872,8 @@
         });
         if (prevL) lSel.value = prevL;
 
+        updateOrderPreview();
+        updateMetaMaskUi();
         renderCatalogTables();
         renderTables();
       } catch (err) {
@@ -742,9 +881,30 @@
       }
     }
 
+    if (window.ethereum) {
+      window.ethereum.on("accountsChanged", (accounts) => {
+        mmAccount = accounts && accounts.length ? accounts[0] : null;
+        updateMetaMaskUi();
+      });
+      window.ethereum.on("chainChanged", (chainHex) => {
+        mmChainId = chainHex || null;
+        updateMetaMaskUi();
+      });
+      window.ethereum.request({ method: "eth_accounts" }).then((acc) => {
+        if (acc && acc.length) mmAccount = acc[0];
+        return window.ethereum.request({ method: "eth_chainId" });
+      }).then((ch) => {
+        if (ch) mmChainId = ch;
+        updateMetaMaskUi();
+      }).catch(() => {});
+    }
+
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
+
+    document.getElementById("leistungSelect").addEventListener("change", updateOrderPreview);
+    document.getElementById("anAgent").addEventListener("input", updateOrderPreview);
 
     const notesEl = document.getElementById("sessionNotes");
     notesEl.value = localStorage.getItem(NOTES_STORAGE_KEY) || "";
@@ -756,6 +916,7 @@
       localStorage.removeItem(NOTES_STORAGE_KEY);
     });
 
+    document.getElementById("btnConnectMetaMask").addEventListener("click", connectMetaMask);
     document.getElementById("btnSuggestId").addEventListener("click", suggestNextOrderId);
     document.getElementById("btnCopyWallet").addEventListener("click", () => {
       copyText(document.getElementById("stWallet").textContent.trim(), "Wallet-Adresse");
@@ -815,13 +976,25 @@
       const aufgabe_id = document.getElementById("execAufgabeId").value.trim();
       const live_tx = document.getElementById("liveTx").checked;
       const betrag_eth_live = parseFloat(document.getElementById("betragEthLive").value || "0");
+      const empfaenger = document.getElementById("empfaengerAdresse").value.trim();
 
       if (live_tx) {
+        const zielInfo = empfaenger ? ` an ${shortAddr(empfaenger)}` : " über das Backend";
         const okConfirm = window.confirm(
-          `Achtung: Echte Live-Transaktion für Auftrag "${aufgabe_id}" (ETH: ${betrag_eth_live}) ausführen?`
+          `Achtung: Live-Transaktion für Auftrag "${aufgabe_id}" (ETH: ${betrag_eth_live})${zielInfo} ausführen?`
         );
         if (!okConfirm) {
           showMsg("msgAusfuehren", false, "Live-Transaktion abgebrochen.");
+          return;
+        }
+      }
+
+      let mmTxHash = null;
+      if (live_tx && empfaenger && betrag_eth_live > 0) {
+        try {
+          mmTxHash = await sendMetaMaskTxIfConfigured(empfaenger, betrag_eth_live);
+        } catch (err) {
+          showMsg("msgAusfuehren", false, `MetaMask-TX fehlgeschlagen: ${err.message || err}`);
           return;
         }
       }
@@ -831,7 +1004,8 @@
         live_tx,
         betrag_eth_live,
       });
-      showMsg("msgAusfuehren", res.ok, res.data.meldung || res.data.error || (res.ok ? "Ausgeführt" : "Fehler"));
+      const extraMm = mmTxHash ? `\nMetaMask TX-Hash: ${mmTxHash}` : "";
+      showMsg("msgAusfuehren", res.ok, (res.data.meldung || res.data.error || (res.ok ? "Ausgeführt" : "Fehler")) + extraMm);
       if (res.ok) loadDashboard();
     });
 
@@ -859,6 +1033,7 @@
       if (res.ok) loadDashboard();
     });
 
+    updateMetaMaskUi();
     loadDashboard();
   </script>
 </body>
