@@ -80,6 +80,7 @@ DEFAULT_PREISLISTE = {
     "MARKTDATEN_ANALYSE": {"titel": "Marktdaten-Analyse", "preis": TEST_BETRAG, "standard_agent": "Agent B"},
     "QUALITAETS_CHECK": {"titel": "Qualitätscheck & Report", "preis": TEST_BETRAG, "standard_agent": "Agent C"},
     "SONDER_AUSWERTUNG": {"titel": "Sonder-Auswertung", "preis": min(MAX_EINZELZAHLUNG, 0.15), "standard_agent": "Agent B"},
+    "ABRECHNUNGS_CHECK": {"titel": "Abrechnungs-Check", "preis": 0.04, "standard_agent": "Agent B"},
 }
 
 log_datei = "zahlungen_log.json"
@@ -583,6 +584,19 @@ def leistung_anlegen(code, titel, preis, standard_agent="Agent B"):
     return f"Leistung '{code}' ({titel}, {float(preis):.4f} USDC -> {standard_agent}) angelegt."
 
 
+def leistung_anlegen_cli(werte):
+    if not werte or len(werte) < 2:
+        return "FEHLER: Bitte angeben: --leistung-neu CODE PREIS [TITEL] [AGENT]"
+    code = str(werte[0]).strip().upper()
+    try:
+        preis = float(werte[1])
+    except ValueError:
+        return f"FEHLER: Ungültiger Preis '{werte[1]}'"
+    titel = str(werte[2]).strip() if len(werte) >= 3 else code.replace("_", " ").title()
+    agent = str(werte[3]).strip() if len(werte) >= 4 else "Agent B"
+    return leistung_anlegen(code, titel, preis, standard_agent=agent)
+
+
 def konfig_check():
     probleme = []
     if TAGESLIMIT <= 0 or MAX_EINZELZAHLUNG <= 0:
@@ -766,8 +780,6 @@ def dry_run_tx(ziel_adresse, betrag_eth=0.0):
         "geschaetzte_kosten_eth": float(w3.from_wei(geschaetzte_kosten_wei, "ether")),
         "guthaben_ausreichend": reicht_guthaben,
     }
-
-
 def sende_base_sepolia_tx(ziel_adresse, betrag_eth, warte_receipt=WARTE_AUF_RECEIPT):
     if not LIVE_MODE:
         return "SIMULATION", ""
@@ -1196,7 +1208,7 @@ def monats_report(monat=None, nur_echtlauf=False):
     alle_monat = zahlungen_im_monat(monat=ziel_monat, nur_bezahlt=False, nur_echtlauf=nur_echtlauf)
     abgelehnt_monat = [e for e in alle_monat if e.get("status") == "abgelehnt"]
     brutto = sum(float(e.get("gesamtkosten", float(e["auszahlung"]) + float(e["gebuehr"]))) for e in bezahlte_monat)
-    gebuehren = sum(float(e["gebuehr"]) for e in bezahlte_monat)
+    gebuehren = sum(float(e.get("gebuehr")) for e in bezahlte_monat)
 
     print(f"\n=== Monatsreport ({ziel_monat}) ===")
     print(f"Bezahlte Aufträge: {len(bezahlte_monat)} | Abgelehnte Versuche: {len(abgelehnt_monat)}")
@@ -1376,7 +1388,7 @@ def parse_cli_args(argv):
     parser.add_argument("--kunde", default="KUNDE-01")
     parser.add_argument("--kunde-neu", nargs=2, metavar=("KUNDE_ID", "NAME"))
     parser.add_argument("--tarif", nargs=2, metavar=("KUNDE_ID", "FAKTOR"))
-    parser.add_argument("--leistung-neu", nargs=3, metavar=("CODE", "TITEL", "PREIS"))
+    parser.add_argument("--leistung-neu", nargs="+", metavar=("CODE", "PREIS"))
     parser.add_argument("--von", default="Agent A")
     parser.add_argument("--an", default=None)
     parser.add_argument("--ausfuehren", metavar="AUFGABE_ID")
@@ -1401,7 +1413,7 @@ if __name__ == "__main__":
     if cli_args.tarif:
         print(kunde_tarif_setzen(cli_args.tarif[0], float(cli_args.tarif[1])))
     if cli_args.leistung_neu:
-        print(leistung_anlegen(cli_args.leistung_neu[0], cli_args.leistung_neu[1], float(cli_args.leistung_neu[2]), standard_agent=cli_args.an or "Agent B"))
+        print(leistung_anlegen_cli(cli_args.leistung_neu))
     if cli_args.auftrag:
         print(auftrag_anlegen(cli_args.auftrag[0], cli_args.auftrag[1], von_agent=cli_args.von, an_agent=cli_args.an, kunde_id=cli_args.kunde))
     if cli_args.auftrag_status:

@@ -1,0 +1,3 @@
+id,beleg_id,zeitstempel,kunde_id,aufgabe_id,leistung,status,ist_testlauf,grund,von,an_agent,an,gebuehr_an,auszahlung,gebuehr,gesamtkosten,modus,tx_hash
+PAY-175,BLG-20261212-175,2026-12-12T00:47:54,KUNDE-03,TASK-3010,Marktdaten-Analyse,bezahlt,False,,Agent A,Agent B,0x7E919307b19b58058f5b77904fcB85e9709f904f,0x7E919307b19b58058f5b77904fcB85e9709f904f,0.0594,0.0006,0.06,SIMULATION,
+PAY-176,BLG-20261212-176,2026-12-12T14:43:04,KUNDE-03,TASK-3011,Abrechnungs-Check,bezahlt,False,,Agent A,Agent B,0x7E919307b19b58058f5b77904fcB85e9709f904f,0x7E919307b19b58058f5b77904fcB85e9709f904f,0.04752,0.00048,0.048,SIMULATION,

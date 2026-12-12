@@ -1,0 +1,22 @@
+{
+  "MARKTDATEN_ANALYSE": {
+    "titel": "Marktdaten-Analyse",
+    "preis": 0.05,
+    "standard_agent": "Agent B"
+  },
+  "QUALITAETS_CHECK": {
+    "titel": "Qualitätscheck & Report",
+    "preis": 0.05,
+    "standard_agent": "Agent C"
+  },
+  "SONDER_AUSWERTUNG": {
+    "titel": "Sonder-Auswertung",
+    "preis": 0.15,
+    "standard_agent": "Agent B"
+  },
+  "ABRECHNUNGS_CHECK": {
+    "titel": "Abrechnungs-Check",
+    "preis": 0.04,
+    "standard_agent": "Agent B"
+  }
+}

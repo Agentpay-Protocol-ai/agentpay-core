@@ -614,5 +614,41 @@
     "an_agent": "Agent B",
     "status": "bezahlt",
     "ist_testlauf": false
+  },
+  {
+    "aufgabe_id": "TASK-3011",
+    "kunde_id": "KUNDE-03",
+    "erstellt_am": "2026-12-12T14:42:50",
+    "leistungs_code": "ABRECHNUNGS_CHECK",
+    "leistung": "Abrechnungs-Check",
+    "betrag": 0.048,
+    "von": "Agent A",
+    "an_agent": "Agent B",
+    "status": "bezahlt",
+    "ist_testlauf": false
+  },
+  {
+    "aufgabe_id": "TASK-4002",
+    "kunde_id": "KUNDE-01",
+    "erstellt_am": "2026-12-12T15:05:49",
+    "leistungs_code": "MARKTDATEN_ANALYSE",
+    "leistung": "Marktdaten-Analyse",
+    "betrag": 0.05,
+    "von": "Agent A",
+    "an_agent": "Agent B",
+    "status": "bezahlt",
+    "ist_testlauf": false
+  },
+  {
+    "aufgabe_id": "TASK-4003",
+    "kunde_id": "KUNDE-01",
+    "erstellt_am": "2026-12-12T15:09:09",
+    "leistungs_code": "MARKTDATEN_ANALYSE",
+    "leistung": "Marktdaten-Analyse",
+    "betrag": 0.05,
+    "von": "Agent A",
+    "an_agent": "Agent B",
+    "status": "bezahlt",
+    "ist_testlauf": false
   }
 ]

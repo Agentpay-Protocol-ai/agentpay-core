@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentPay B2B Cockpit</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 24px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0; font-size: 24px; color: #f8fafc; }
+    .badge {
+      background: #1e293b;
+      border: 1px solid #334155;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      color: #38bdf8;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .kpi-label { font-size: 13px; color: #94a3b8; margin-bottom: 6px; }
+    .kpi-value { font-size: 24px; font-weight: 700; color: #f8fafc; }
+    h2 { margin: 0 0 14px 0; font-size: 17px; color: #f8fafc; }
+    label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 6px; }
+    input, select, button {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+    input, select { background: #0f172a; color: #f8fafc; }
+    button {
+      background: #0284c7;
+      color: #ffffff;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #0369a1; }
+    button.secondary { background: #16a34a; }
+    button.secondary:hover { background: #15803d; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid #334155;
+    }
+    th { color: #94a3b8; font-weight: 600; }
+    .status-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: #0f172a;
+      border: 1px solid #475569;
+    }
+    .msg {
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      color: #e0f2fe;
+      font-size: 13px;
+      margin-bottom: 20px;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>AgentPay B2B Cockpit</h1>
+      </div>
+      <div id="status-badge" class="badge">Verbinde...</div>
+    </header>
+
+    <div id="feedback" class="msg">Bereit. Daten werden geladen...</div>
+
+    <section class="grid-3">
+      <div class="card">
+        <div class="kpi-label">Bezahlte Aufträge</div>
+        <div id="kpi-bezahlt" class="kpi-value">0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Brutto-Volumen</div>
+        <div id="kpi-brutto" class="kpi-value">0.0000 USDC</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Plattform-Gebühren</div>
+        <div id="kpi-gebuehren" class="kpi-value">0.0000 USDC</div>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>Neuen Auftrag anlegen</h2>
+        <form id="form-auftrag">
+          <label for="aufgabe_id">Aufgabe-ID</label>
+          <input id="aufgabe_id" type="text" placeholder="z. B. TASK-4002" required />
+
+          <label for="kunde_id">Kunde</label>
+          <select id="kunde_id"></select>
+
+          <label for="leistungs_code">Leistung</label>
+          <select id="leistungs_code"></select>
+
+          <button type="submit">Auftrag anlegen</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Auftrag ausführen</h2>
+        <form id="form-ausfuehren">
+          <label for="ausfuehren_id">Aufgabe-ID zum Ausführen</label>
+          <input id="ausfuehren_id" type="text" placeholder="z. B. TASK-4002" required />
+
+          <button type="submit" class="secondary">Zahlung ausführen</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 24px;">
+      <h2>Letzte Aufträge</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Aufgabe-ID</th>
+            <th>Kunde</th>
+            <th>Leistung</th>
+            <th>Agent</th>
+            <th>Betrag</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="tabelle-auftraege"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Letzte Zahlungen</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Kunde</th>
+            <th>Aufgabe</th>
+            <th>Auszahlung</th>
+            <th>Gebühr</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="tabelle-zahlungen"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    const API = "http://127.0.0.1:8080";
+
+    function setFeedback(text) {
+      document.getElementById("feedback").textContent = text;
+    }
+
+    async function ladeDashboard() {
+      try {
+        const [healthRes, dashRes] = await Promise.all([
+          fetch(`${API}/api/health`),
+          fetch(`${API}/api/dashboard`)
+        ]);
+        const health = await healthRes.json();
+        const dash = await dashRes.json();
+
+        document.getElementById("status-badge").textContent =
+          `Modus: ${health.modus || "SIMULATION"} | Chain: ${health.chain_id || "-"}`;
+
+        document.getElementById("kpi-bezahlt").textContent =
+          dash.summen?.bezahlte_anzahl ?? 0;
+        document.getElementById("kpi-brutto").textContent =
+          `${Number(dash.summen?.brutto_usdc ?? 0).toFixed(4)} USDC`;
+        document.getElementById("kpi-gebuehren").textContent =
+          `${Number(dash.summen?.gebuehren_usdc ?? 0).toFixed(4)} USDC`;
+
+        const kundeSelect = document.getElementById("kunde_id");
+        const aktuellerKunde = kundeSelect.value;
+        kundeSelect.innerHTML = "";
+        Object.entries(dash.kunden || {}).forEach(([id, info]) => {
+          const opt = document.createElement("option");
+          opt.value = id;
+          opt.textContent = `${id} – ${info.name || id}`;
+          kundeSelect.appendChild(opt);
+        });
+        if (aktuellerKunde) kundeSelect.value = aktuellerKunde;
+
+        const leistungSelect = document.getElementById("leistungs_code");
+        const aktuelleLeistung = leistungSelect.value;
+        leistungSelect.innerHTML = "";
+        Object.entries(dash.leistungen || {}).forEach(([code, info]) => {
+          const opt = document.createElement("option");
+          opt.value = code;
+          opt.textContent = `${code} (${Number(info.preis || 0).toFixed(4)} USDC)`;
+          leistungSelect.appendChild(opt);
+        });
+        if (aktuelleLeistung) leistungSelect.value = aktuelleLeistung;
+
+        const auftraegeBody = document.getElementById("tabelle-auftraege");
+        auftraegeBody.innerHTML = "";
+        [...(dash.auftraege || [])].reverse().forEach((a) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${a.aufgabe_id || ""}</td>
+            <td>${a.kunde_id || ""}</td>
+            <td>${a.leistung || a.leistungs_code || ""}</td>
+            <td>${a.an_agent || ""}</td>
+            <td>${Number(a.betrag || 0).toFixed(4)} USDC</td>
+            <td><span class="status-pill">${a.status || ""}</span></td>
+          `;
+          auftraegeBody.appendChild(tr);
+        });
+
+        const zahlungenBody = document.getElementById("tabelle-zahlungen");
+        zahlungenBody.innerHTML = "";
+        [...(dash.zahlungen || [])].reverse().forEach((z) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${z.id || ""}</td>
+            <td>${z.kunde_id || ""}</td>
+            <td>${z.aufgabe_id || ""}</td>
+            <td>${Number(z.auszahlung || 0).toFixed(4)} USDC</td>
+            <td>${Number(z.gebuehr || 0).toFixed(4)} USDC</td>
+            <td><span class="status-pill">${z.status || ""}</span></td>
+          `;
+          zahlungenBody.appendChild(tr);
+        });
+
+        setFeedback("Dashboard aktuell.");
+      } catch (err) {
+        setFeedback(`Fehler beim Laden: ${err.message}`);
+      }
+    }
+
+    document.getElementById("form-auftrag").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const aufgabeId = document.getElementById("aufgabe_id").value.trim();
+      const kundeId = document.getElementById("kunde_id").value;
+      const leistungsCode = document.getElementById("leistungs_code").value;
+
+      const res = await fetch(`${API}/api/auftraege`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          aufgabe_id: aufgabeId,
+          kunde_id: kundeId,
+          leistungs_code: leistungsCode
+        })
+      });
+      const data = await res.json();
+      setFeedback(data.ok ? `Auftrag angelegt: ${aufgabeId}` : (data.meldung || data.error));
+      if (data.ok) {
+        document.getElementById("ausfuehren_id").value = aufgabeId;
+        await ladeDashboard();
+      }
+    });
+
+    document.getElementById("form-ausfuehren").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const aufgabeId = document.getElementById("ausfuehren_id").value.trim();
+      const res = await fetch(`${API}/api/auftraege/ausfuehren`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ aufgabe_id: aufgabeId })
+      });
+      const data = await res.json();
+      setFeedback(data.meldung || data.error || "Ausgeführt.");
+      await ladeDashboard();
+    });
+
+    ladeDashboard();
+  </script>
+</body>
+</html>
